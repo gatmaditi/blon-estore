@@ -2533,7 +2533,7 @@
 
     <div class="modal-cargar-pedidos" id="modalRecogido" onclick="if(event.target===this) cerrarModalRecogido()">
         <div class="contenido">
-            <h2>✅ Recogido en Bolivia</h2>
+            <h2>✅ Entregado en Bolivia</h2>
             <p style="color:#888;font-size:12px;margin-bottom:12px;">Anotá los datos de cuando lo recogiste.</p>
             <div class="campo">
                 <label>📅 Fecha</label>
@@ -3477,7 +3477,11 @@ function crearEstimadoDesdeDrop(dropId) {
 
 function estadoEstimadoActual(e) {
     if (e.recogido) return 'recogido';
-    if (e.llegoBolivia) return 'llegoBolivia';
+    if (e.listo) return 'listo';
+    if (e.liberado) return 'liberado';
+    if (e.aduanas) return 'aduanas';
+    if (e.enCamino) return 'enCamino';
+    if (e.llegoBolivia) return 'listo';
     if (e.confirmado) return 'confirmado';
     if (e.recibidoChile) return 'recibidoChile';
     if (e.llego) return 'llego';
@@ -3541,16 +3545,32 @@ function renderizarEstimados() {
         let icono, estadoHtml, accionHtml;
         if (st === 'recogido') {
             icono = '✅';
-            estadoHtml = badge(`✅ Recogido en Bolivia · ${e.diasTotal || 0} día(s) en total`, 'badge-venta');
+            estadoHtml = badge(`✅ Entregado en Bolivia · ${e.diasTotal || 0} día(s) en total`, 'badge-venta');
             accionHtml = '';
+        } else if (st === 'listo') {
+            icono = '📦';
+            estadoHtml = badge(`📦 Listo para entrega · ${calcularDiasDesde(e.timestampListo || e.timestampLlegoBolivia)} día(s) esperando`, 'badge-estado badge-cargado');
+            accionHtml = btn('✅ Entregado en Bolivia', `abrirModalRecogido('${e.id}')`, 'btn-verde');
+        } else if (st === 'liberado') {
+            icono = '🟣';
+            estadoHtml = badge(`🟣 Liberado · ${calcularDiasDesde(e.timestampLiberado)} día(s)`, 'badge-estado badge-cargado');
+            accionHtml = btn('📦 Listo para entrega', `abrirModalEtapa('${e.id}','listo')`, 'btn-verde');
+        } else if (st === 'aduanas') {
+            icono = '🛃';
+            estadoHtml = badge(`🛃 En aduanas · ${calcularDiasDesde(e.timestampAduanas)} día(s)`, 'badge-estado badge-cargado');
+            accionHtml = btn('🟣 Liberado', `abrirModalEtapa('${e.id}','liberado')`, 'btn-verde');
+        } else if (st === 'enCamino') {
+            icono = '🚚';
+            estadoHtml = badge(`🚚 En camino a Bolivia · ${calcularDiasDesde(e.timestampEnCamino)} día(s)`, 'badge-estado badge-cargado');
+            accionHtml = btn('🛃 En aduanas', `abrirModalEtapa('${e.id}','aduanas')`, 'btn-verde');
         } else if (st === 'llegoBolivia') {
             icono = '🇧🇴';
             estadoHtml = badge(`🇧🇴 En Bolivia · ${calcularDiasDesde(e.timestampLlegoBolivia)} día(s) esperando`, 'badge-estado badge-cargado');
             accionHtml = btn('✅ Recogido en Bolivia', `abrirModalRecogido('${e.id}')`, 'btn-verde');
         } else if (st === 'confirmado') {
             icono = '🚚';
-            estadoHtml = badge(`📅 Recepción en importadora hace ${calcularDiasDesde(e.timestampConfirmado)} día(s) · camino a Bolivia`, 'badge-estado badge-cargado');
-            accionHtml = btn('🇧🇴 Llegó a Bolivia', `abrirModalEtapa('${e.id}','llegoBolivia')`, 'btn-verde');
+            estadoHtml = badge(`📅 Recepción en importadora hace ${calcularDiasDesde(e.timestampConfirmado)} día(s) · esperando salir a Bolivia`, 'badge-estado badge-cargado');
+            accionHtml = btn('🚚 En camino a Bolivia', `abrirModalEtapa('${e.id}','enCamino')`, 'btn-verde');
         } else if (st === 'recibidoChile') {
             icono = '📥';
             estadoHtml = badge(`📥 Recibido en Chile · ${calcularDiasDesde(e.timestampRecibidoChile)} día(s) esperando confirmación de la importadora`, 'badge-estado badge-cargado');
@@ -3638,9 +3658,13 @@ const ETAPAS_ESTIMADO = {
     llegoCorreos:  { flag: 'llego',         ts: 'timestampLlegada',       fecha: 'fechaLlegada',       titulo: '📬 Llegó a Correos Chile', ayuda: 'Fecha y hora en que el paquete llegó al centro de procesamiento de Correos Chile.' },
     recibidoChile: { flag: 'recibidoChile', ts: 'timestampRecibidoChile', fecha: 'fechaRecibidoChile', titulo: '📥 Recibido en Chile por la importadora', ayuda: 'Fecha y hora en que la importadora lo recibió en Chile.' },
     confirmado:    { flag: 'confirmado', ts: 'timestampConfirmado', fecha: 'fechaConfirmado', titulo: '📅 Recepción en importadora', ayuda: 'Fecha en que la importadora confirmó que el paquete está en su almacén (puede tardar semanas).' },
+    enCamino:      { flag: 'enCamino', ts: 'timestampEnCamino', fecha: 'fechaEnCamino', titulo: '🚚 En camino a Bolivia', ayuda: 'Fecha en que la importadora envió el paquete hacia Bolivia (en su página: "Tu paquete fue enviado").' },
+    aduanas:       { flag: 'aduanas', ts: 'timestampAduanas', fecha: 'fechaAduanas', titulo: '🛃 En aduanas', ayuda: 'Fecha en que el paquete entró a aduanas (en su página: "inició proceso de aduanas").' },
+    liberado:      { flag: 'liberado', ts: 'timestampLiberado', fecha: 'fechaLiberado', titulo: '🟣 Liberado', ayuda: 'Fecha en que aduanas liberó el paquete.' },
+    listo:         { flag: 'listo', ts: 'timestampListo', fecha: 'fechaListo', titulo: '📦 Listo para entrega', ayuda: 'Fecha en que el paquete quedó listo para entregarse en Bolivia.' },
     llegoBolivia:  { flag: 'llegoBolivia',  ts: 'timestampLlegoBolivia',  fecha: 'fechaLlegoBolivia',  titulo: '🇧🇴 Llegó a Bolivia', ayuda: 'Fecha y hora en que el paquete llegó a Bolivia.' }
 };
-const ORDEN_ETAPAS = ['timestampEnvio', 'timestampLlegoChile', 'timestampLlegada', 'timestampRecibidoChile', 'timestampConfirmado', 'timestampLlegoBolivia', 'timestampRecogido'];
+const ORDEN_ETAPAS = ['timestampEnvio', 'timestampLlegoChile', 'timestampLlegada', 'timestampRecibidoChile', 'timestampConfirmado', 'timestampEnCamino', 'timestampAduanas', 'timestampLiberado', 'timestampListo', 'timestampLlegoBolivia', 'timestampRecogido'];
 let etapaEditando = null;
 
 function abrirModalEtapa(id, etapa) {
@@ -3700,8 +3724,8 @@ function calcularDiasEtapas(est) {
     est.diasEnvioCorreos = est.llego ? calcularDiasEntre(est.timestampEnvio, est.timestampLlegada) : undefined;
     est.diasCorreosImportadora = est.recibidoChile ? calcularDiasEntre(est.timestampLlegada, est.timestampRecibidoChile) : undefined;
     est.diasConfirmacion = est.confirmado ? calcularDiasEntre(est.timestampRecibidoChile, est.timestampConfirmado) : undefined;
-    est.diasTransitoBolivia = est.llegoBolivia ? calcularDiasEntre(est.timestampConfirmado || est.timestampRecibidoChile, est.timestampLlegoBolivia) : undefined;
-    est.diasBoliviaRecogido = est.recogido ? calcularDiasEntre(est.timestampLlegoBolivia || est.timestampRecibidoChile || est.timestampLlegada, est.timestampRecogido) : undefined;
+    est.diasTransitoBolivia = (est.listo || est.llegoBolivia) ? calcularDiasEntre(est.timestampConfirmado || est.timestampRecibidoChile, est.timestampListo || est.timestampLlegoBolivia) : undefined;
+    est.diasBoliviaRecogido = est.recogido ? calcularDiasEntre(est.timestampListo || est.timestampLlegoBolivia || est.timestampRecibidoChile || est.timestampLlegada, est.timestampRecogido) : undefined;
     est.diasTotal = est.recogido ? calcularDiasEntre(est.timestampEnvio, est.timestampRecogido) : undefined;
 }
 
@@ -3716,7 +3740,7 @@ let recogidoEditandoId = null;
 function abrirModalRecogido(id) {
     const est = estado.estimados.find(e => e.id === id);
     if (!est) return;
-    if (!est.llegoBolivia && !est.recogido) { notify('❌ Primero marca que llegó a Bolivia', 'error'); return; }
+    if (!est.listo && !est.llegoBolivia && !est.recogido) { notify('❌ Primero marca que está listo para entrega', 'error'); return; }
     recogidoEditandoId = id;
     const ahora = new Date();
     const pad = n => String(n).padStart(2, '0');
@@ -3754,7 +3778,7 @@ function guardarRecogido() {
     const [hh, mm] = horaStr.split(':').map(Number);
     const fecha = new Date(anio, mes - 1, dia, hh, mm, 0);
 
-    if (fecha.getTime() < (est.timestampLlegoBolivia || est.timestampRecibidoChile || est.timestampLlegada || 0)) { notify('❌ La fecha de recogido no puede ser antes de llegar a Bolivia', 'error'); return; }
+    if (fecha.getTime() < (est.timestampListo || est.timestampLlegoBolivia || est.timestampRecibidoChile || est.timestampLlegada || 0)) { notify('❌ La fecha de entrega no puede ser antes de estar listo para entrega', 'error'); return; }
     est.recogido = true;
     est.timestampRecogido = fecha.getTime();
     est.fechaRecogido = fecha.toLocaleDateString() + ' ' + fecha.toLocaleTimeString();
@@ -3796,21 +3820,28 @@ function abrirDetalleEstimado(id) {
         filas += dias('⏳ Tardó en la importadora', calcularDiasEntre(est.timestampRecibidoChile, est.timestampConfirmado));
         filas += fila('📅 Recepción en importadora', est.fechaConfirmado);
     }
+    if (est.enCamino) {
+        filas += dias('🚚 Recepción → en camino', calcularDiasEntre(est.timestampConfirmado || est.timestampRecibidoChile, est.timestampEnCamino));
+        filas += fila('🚚 En camino a Bolivia', est.fechaEnCamino);
+    }
+    if (est.aduanas) filas += fila('🛃 En aduanas', est.fechaAduanas);
+    if (est.liberado) filas += fila('🟣 Liberado', est.fechaLiberado);
+    if (est.listo) filas += fila('📦 Listo para entrega', est.fechaListo);
     if (est.llegoBolivia) {
         filas += dias('🚚 Importadora → Bolivia', calcularDiasEntre(est.timestampConfirmado || est.timestampRecibidoChile, est.timestampLlegoBolivia));
         filas += fila('🇧🇴 Llegó a Bolivia', est.fechaLlegoBolivia);
     }
     if (est.recogido) {
-        filas += dias('🇧🇴 Bolivia → recogido', calcularDiasEntre(est.timestampLlegoBolivia || est.timestampRecibidoChile || est.timestampLlegada, est.timestampRecogido));
-        filas += fila('✅ Recogido el', est.fechaRecogido);
+        filas += dias('🇧🇴 Listo → entregado', calcularDiasEntre(est.timestampListo || est.timestampLlegoBolivia || est.timestampRecibidoChile || est.timestampLlegada, est.timestampRecogido));
+        filas += fila('✅ Entregado el', est.fechaRecogido);
         filas += fila('⚖️ Peso', `${est.peso} kg`);
         filas += fila('🇧🇴 Bs cobrados por importadora', formatMoney(est.montoBs));
-        filas += dias('🕒 Días totales (envío → recogido)', calcularDiasEntre(est.timestampEnvio, est.timestampRecogido));
+        filas += dias('🕒 Días totales (envío → entregado)', calcularDiasEntre(est.timestampEnvio, est.timestampRecogido));
     } else if (est.envioPagado) {
         filas += dias('🕒 Días totales hasta hoy', calcularDiasDesde(est.timestampEnvio));
     }
 
-    const nombresEstado = { sinPagar: '⏸️ Envío sin pagar', envio: '🚚 En camino', llegoChile: '🇨🇱 En Chile (llegó a Chile)', llego: '📬 En Correos Chile', recibidoChile: '📥 Recibido en Chile (esperando confirmación)', confirmado: '📅 Recepción en importadora (camino a Bolivia)', llegoBolivia: '🇧🇴 En Bolivia (por recoger)', recogido: '✅ Recogido en Bolivia' };
+    const nombresEstado = { sinPagar: '⏸️ Envío sin pagar', envio: '🚚 En camino', llegoChile: '🇨🇱 En Chile (llegó a Chile)', llego: '📬 En Correos Chile', recibidoChile: '📥 Recibido en Chile (esperando confirmación)', confirmado: '📅 Recepción en importadora', enCamino: '🚚 En camino a Bolivia', aduanas: '🛃 En aduanas', liberado: '🟣 Liberado', listo: '📦 Listo para entrega', llegoBolivia: '📦 Listo para entrega', recogido: '✅ Entregado en Bolivia' };
     const estadoTxt = nombresEstado[estadoEstimadoActual(est)];
 
     const btnEditar = (cond, etapa, texto) => cond ? `<button class="btn btn-secondary" style="flex:1 1 45%;" onclick="cerrarModalDetalleEstimado(); abrirModalEtapa('${est.id}','${etapa}')">${texto}</button>` : '';
@@ -3819,9 +3850,13 @@ function abrirDetalleEstimado(id) {
         est.envioPagado ? `<button class="btn btn-secondary" style="flex:1 1 45%;" onclick="cerrarModalDetalleEstimado(); abrirModalEtapa('${est.id}','llegoChile')">${est.llegoChile ? '✏️ Editar llegada a Chile' : '🇨🇱 Llegó a Chile'}</button>` : '',
         btnEditar(est.llego, 'llegoCorreos', '✏️ Editar llegada Correos'),
         btnEditar(est.recibidoChile, 'recibidoChile', '✏️ Editar recibido Chile'),
-        btnEditar(est.confirmado, 'confirmado', '✏️ Editar confirmación'),
+        btnEditar(est.confirmado, 'confirmado', '✏️ Editar recepción importadora'),
+        btnEditar(est.enCamino, 'enCamino', '✏️ Editar en camino'),
+        btnEditar(est.aduanas, 'aduanas', '✏️ Editar aduanas'),
+        btnEditar(est.liberado, 'liberado', '✏️ Editar liberado'),
+        btnEditar(est.listo, 'listo', '✏️ Editar listo para entrega'),
         btnEditar(est.llegoBolivia, 'llegoBolivia', '✏️ Editar llegada Bolivia'),
-        (est.llegoBolivia || est.recogido) ? `<button class="btn btn-verde" style="flex:1 1 45%;" onclick="cerrarModalDetalleEstimado(); abrirModalRecogido('${est.id}')">${est.recogido ? '✏️ Editar recogido' : '✅ Recogido en Bolivia'}</button>` : ''
+        (est.listo || est.llegoBolivia || est.recogido) ? `<button class="btn btn-verde" style="flex:1 1 45%;" onclick="cerrarModalDetalleEstimado(); abrirModalRecogido('${est.id}')">${est.recogido ? '✏️ Editar entregado' : '✅ Entregado en Bolivia'}</button>` : ''
     ].join('');
 
     let productosHtml = '<div class="empty" style="padding:15px;"><p>Este drop no tiene productos cargados</p></div>';
@@ -3972,9 +4007,12 @@ function abrirAyudaEstimado() {
         ['🇨🇱 En Chile', 'El paquete ya llegó a Chile.'],
         ['📬 En Correos Chile', 'Correos Chile tiene el paquete.'],
         ['📥 Recibido en Chile', 'El paquete fue entregado en Chile, en la importadora. Desde esa fecha se cuentan los días de espera.'],
-        ['📅 Recepción en importadora', 'La importadora registró la recepción del paquete en su página. Desde ahí el paquete sale camino a Bolivia (puede tardar semanas).'],
-        ['🇧🇴 En Bolivia', 'El paquete llegó a Bolivia y está por recogerse.'],
-        ['✅ Recogido en Bolivia', 'Ya se entregó el paquete. Proceso terminado.']
+        ['📅 Recepción en importadora', 'La importadora registró la recepción del paquete en su página.'],
+        ['🚚 En camino a Bolivia', 'La importadora envió el paquete hacia Bolivia.'],
+        ['🛃 En aduanas', 'El paquete está en proceso de aduanas.'],
+        ['🟣 Liberado', 'Aduanas liberó el paquete.'],
+        ['📦 Listo para entrega', 'El paquete ya está listo para entregarse en Bolivia.'],
+        ['✅ Entregado en Bolivia', 'Ya se entregó el paquete. Aquí se pone el peso y lo que cobraste (Bs). Proceso terminado.']
     ];
     document.getElementById('detalle-estimado-titulo').textContent = '❓ Proceso de llegada';
     document.getElementById('detalle-estimado-contenido').innerHTML =
@@ -7973,6 +8011,14 @@ document.addEventListener('webkitfullscreenchange', () => {
 // ===== Novedades: se muestran una sola vez por cada cambio nuevo =====
 // Cada vez que se agregue algo nuevo, se pone arriba una entrada nueva con un id distinto.
 const NOVEDADES = [
+    {
+        id: '2026-12-03-estimado',
+        titulo: 'Novedades del sistema',
+        items: [
+            '🚚 Estimado de Llegada: nuevas etapas como la importadora: en camino a Bolivia, aduanas, liberado y listo para entrega.',
+            '✅ La última etapa ahora se llama "Entregado en Bolivia", con el peso y lo que cobraste.',
+        ]
+    },
     {
         id: '2026-11-21-favoritos-nube',
         titulo: 'Novedades del sistema',
