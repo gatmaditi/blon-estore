@@ -2175,15 +2175,15 @@
                 <div id="calc-capital-info" style="font-size:14px;color:#fff;margin-top:5px;">Marca un producto para ver su drop</div>
                 <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:14px;">
                     <div>
-                        <div style="font-size:12px;color:#aaa;">💵 Total a sacar (ventas)</div>
+                        <div style="font-size:12px;color:#aaa;">💵 Total de ventas (solo lo que entra)</div>
                         <div id="calc-total" style="font-size:20px;font-weight:bold;color:#00cc66;">Bs 0.00</div>
                     </div>
                     <div>
-                        <div style="font-size:12px;color:#aaa;">📈 Ganancia pura (sin capital)</div>
+                        <div style="font-size:12px;color:#aaa;">📈 Ganancia (ventas − capital)</div>
                         <div id="calc-ganancia-valor" style="font-size:20px;font-weight:bold;color:#00cc66;">Bs 0.00</div>
                     </div>
                 </div>
-                <p style="color:#666; font-size:11px; margin:12px 0 0;">Total a sacar = precio × stock de lo seleccionado. Ganancia pura = total a sacar − capital invertida.</p>
+                <p style="color:#666; font-size:11px; margin:12px 0 0;">Total de ventas = precio × stock de lo seleccionado. Ganancia = total de ventas − capital del drop. Todo en Bs.</p>
             </div>
             <div id="lista-productos" class="productos-grid"></div>
         </div>
@@ -5409,6 +5409,8 @@ function capitalTotalDrop(d) {
     return (parseFloat(d.capital) || 0) + prestamos;
 }
 
+function bsCalc(n) { return 'Bs ' + (Number(n) || 0).toFixed(2); }
+
 function calcActualizar() {
     const sel = estado.productos.filter(p => seleccionCalc.has(p.id));
     const total = sel.reduce((s, p) => s + (Number(p.precio) || 0) * (p.tipo === 'pedido' ? 0 : (Number(p.stock) || 0)), 0);
@@ -5418,11 +5420,11 @@ function calcActualizar() {
     const ganancia = total - capital;
     document.getElementById('calc-cuenta').textContent = `${sel.length} seleccionado(s)`;
     document.getElementById('calc-capital-info').textContent = dropsUsados.length
-        ? dropsUsados.map(d => `${d.nombre}: ${formatMoney(capitalTotalDrop(d))}`).join(' · ') + ` = ${formatMoney(capital)}`
+        ? dropsUsados.map(d => `${d.nombre}: ${bsCalc(capitalTotalDrop(d))}`).join(' · ') + ` = ${bsCalc(capital)}`
         : 'Marca un producto para ver su drop';
-    document.getElementById('calc-total').textContent = formatMoney(total);
+    document.getElementById('calc-total').textContent = bsCalc(total);
     const g = document.getElementById('calc-ganancia-valor');
-    g.textContent = formatMoney(ganancia);
+    g.textContent = bsCalc(ganancia);
     g.style.color = ganancia >= 0 ? '#00cc66' : '#ff4d4d';
 }
 
