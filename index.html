@@ -2171,9 +2171,8 @@
                     <span id="calc-cuenta" style="color:#888; font-size:12px;">0 seleccionados</span>
                 </div>
                 <p style="color:#888; font-size:12px; margin:10px 0 6px;">Marca los productos que quieres calcular (uno por uno o todos).</p>
-                <label style="font-size:13px;color:#aaa;">💰 Capital invertida (Bs)</label>
-                <input type="number" id="calc-capital" step="0.01" placeholder="0.00" oninput="calcActualizar()"
-                    style="width:100%; box-sizing:border-box; background:#000; color:#fff; border:1px solid #333; border-radius:8px; padding:10px; font-size:14px; margin-top:5px;">
+                <div style="font-size:13px;color:#aaa;">💰 Capital invertida (se toma del drop completo)</div>
+                <div id="calc-capital-info" style="font-size:14px;color:#fff;margin-top:5px;">Marca un producto para ver su drop</div>
                 <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:14px;">
                     <div>
                         <div style="font-size:12px;color:#aaa;">💵 Total a sacar (ventas)</div>
@@ -5387,7 +5386,7 @@ let idsVisiblesCalc = [];
 function toggleCalculadoraGanancia() {
     modoCalculo = !modoCalculo;
     document.getElementById('calc-ganancia').style.display = modoCalculo ? 'block' : 'none';
-    if (!modoCalculo) { seleccionCalc.clear(); document.getElementById('calc-capital').value = ''; }
+    if (!modoCalculo) seleccionCalc.clear();
     renderizarProductos();
     calcActualizar();
 }
@@ -5405,12 +5404,22 @@ function toggleCalcProducto(id, marcar) {
     calcActualizar();
 }
 
+function capitalTotalDrop(d) {
+    const prestamos = (d.prestamos || []).reduce((a, p) => a + (parseFloat(p.cantidad) || 0), 0);
+    return (parseFloat(d.capital) || 0) + prestamos;
+}
+
 function calcActualizar() {
     const sel = estado.productos.filter(p => seleccionCalc.has(p.id));
     const total = sel.reduce((s, p) => s + (Number(p.precio) || 0) * (p.tipo === 'pedido' ? 0 : (Number(p.stock) || 0)), 0);
-    const capital = parseFloat(document.getElementById('calc-capital').value) || 0;
+    // Capital: el total de cada drop que tenga algún producto marcado
+    const dropsUsados = estado.drops.filter(d => d.productos.some(pr => seleccionCalc.has(pr.ref)));
+    const capital = dropsUsados.reduce((s, d) => s + capitalTotalDrop(d), 0);
     const ganancia = total - capital;
     document.getElementById('calc-cuenta').textContent = `${sel.length} seleccionado(s)`;
+    document.getElementById('calc-capital-info').textContent = dropsUsados.length
+        ? dropsUsados.map(d => `${d.nombre}: ${formatMoney(capitalTotalDrop(d))}`).join(' · ') + ` = ${formatMoney(capital)}`
+        : 'Marca un producto para ver su drop';
     document.getElementById('calc-total').textContent = formatMoney(total);
     const g = document.getElementById('calc-ganancia-valor');
     g.textContent = formatMoney(ganancia);
