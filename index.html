@@ -2164,6 +2164,28 @@
                 </select>
             </div>
             <p style="color:#666; font-size:11px; margin:8px 0 0;">ℹ️ Los productos sin stock ya vendidos desaparecen de acá automáticamente — elegí un Drop arriba para ver todo lo que se vendió de ese drop.</p>
+            <button class="btn btn-azul" style="margin:12px 0;" onclick="toggleCalculadoraGanancia()">🧮 Calcular ganancia</button>
+            <div id="calc-ganancia" style="display:none; background:#111; border:1px solid #333; border-radius:12px; padding:14px; margin-bottom:14px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                    <label style="cursor:pointer; font-size:14px;"><input type="checkbox" id="calc-todos" onchange="calcSeleccionarTodo(this.checked)" style="width:18px;height:18px;"> Seleccionar todo</label>
+                    <span id="calc-cuenta" style="color:#888; font-size:12px;">0 seleccionados</span>
+                </div>
+                <p style="color:#888; font-size:12px; margin:10px 0 6px;">Marca los productos que quieres calcular (uno por uno o todos).</p>
+                <label style="font-size:13px;color:#aaa;">💰 Capital invertida (Bs)</label>
+                <input type="number" id="calc-capital" step="0.01" placeholder="0.00" oninput="calcActualizar()"
+                    style="width:100%; box-sizing:border-box; background:#000; color:#fff; border:1px solid #333; border-radius:8px; padding:10px; font-size:14px; margin-top:5px;">
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:14px;">
+                    <div>
+                        <div style="font-size:12px;color:#aaa;">💵 Total a sacar (ventas)</div>
+                        <div id="calc-total" style="font-size:20px;font-weight:bold;color:#00cc66;">Bs 0.00</div>
+                    </div>
+                    <div>
+                        <div style="font-size:12px;color:#aaa;">📈 Ganancia pura (sin capital)</div>
+                        <div id="calc-ganancia-valor" style="font-size:20px;font-weight:bold;color:#00cc66;">Bs 0.00</div>
+                    </div>
+                </div>
+                <p style="color:#666; font-size:11px; margin:12px 0 0;">Total a sacar = precio × stock de lo seleccionado. Ganancia pura = total a sacar − capital invertida.</p>
+            </div>
             <div id="lista-productos" class="productos-grid"></div>
         </div>
     </div>
@@ -5357,6 +5379,44 @@ function aplicarFiltro(filtro) {
 // =============================================
 // PRODUCTOS - RENDERIZAR
 // =============================================
+// Calculadora de ganancia: marcas productos del inventario y ves el total a sacar y la ganancia pura
+let modoCalculo = false;
+const seleccionCalc = new Set();
+let idsVisiblesCalc = [];
+
+function toggleCalculadoraGanancia() {
+    modoCalculo = !modoCalculo;
+    document.getElementById('calc-ganancia').style.display = modoCalculo ? 'block' : 'none';
+    if (!modoCalculo) { seleccionCalc.clear(); document.getElementById('calc-capital').value = ''; }
+    renderizarProductos();
+    calcActualizar();
+}
+
+function calcSeleccionarTodo(marcar) {
+    seleccionCalc.clear();
+    if (marcar) idsVisiblesCalc.forEach(id => seleccionCalc.add(id));
+    renderizarProductos();
+    calcActualizar();
+}
+
+function toggleCalcProducto(id, marcar) {
+    if (marcar) seleccionCalc.add(id); else seleccionCalc.delete(id);
+    document.getElementById('calc-todos').checked = idsVisiblesCalc.length > 0 && idsVisiblesCalc.every(i => seleccionCalc.has(i));
+    calcActualizar();
+}
+
+function calcActualizar() {
+    const sel = estado.productos.filter(p => seleccionCalc.has(p.id));
+    const total = sel.reduce((s, p) => s + (Number(p.precio) || 0) * (p.tipo === 'pedido' ? 0 : (Number(p.stock) || 0)), 0);
+    const capital = parseFloat(document.getElementById('calc-capital').value) || 0;
+    const ganancia = total - capital;
+    document.getElementById('calc-cuenta').textContent = `${sel.length} seleccionado(s)`;
+    document.getElementById('calc-total').textContent = formatMoney(total);
+    const g = document.getElementById('calc-ganancia-valor');
+    g.textContent = formatMoney(ganancia);
+    g.style.color = ganancia >= 0 ? '#00cc66' : '#ff4d4d';
+}
+
 function renderizarProductos() {
     const container = document.getElementById('lista-productos');
     let productosFiltrados = [...estado.productos];
@@ -5380,6 +5440,7 @@ function renderizarProductos() {
         container.innerHTML = `<div class="empty" style="grid-column:1/-1;"><span class="icon">📦</span><p>No hay productos</p></div>`;
         return;
     }
+    idsVisiblesCalc = productosFiltrados.map(p => p.id);
     let html = '';
     productosFiltrados.forEach((p, index) => {
         const realIndex = estado.productos.indexOf(p);
@@ -5404,6 +5465,7 @@ function renderizarProductos() {
         html += `
             <div class="producto-card">
                 ${tipoBadge}
+                ${modoCalculo ? `<label onclick="event.stopPropagation()" style="display:block; margin:6px 0; cursor:pointer;"><input type="checkbox" ${seleccionCalc.has(p.id) ? 'checked' : ''} onchange="toggleCalcProducto('${p.id}', this.checked)" style="width:18px;height:18px;"> Calcular este</label>` : ''}
                 <div class="imagen-container" onclick="event.stopPropagation(); abrirModalImagenes(${realIndex})">
                     ${imgHtml}
                     ${multiBadge}
@@ -8011,6 +8073,13 @@ document.addEventListener('webkitfullscreenchange', () => {
 // ===== Novedades: se muestran una sola vez por cada cambio nuevo =====
 // Cada vez que se agregue algo nuevo, se pone arriba una entrada nueva con un id distinto.
 const NOVEDADES = [
+    {
+        id: '2026-12-03-calculadora',
+        titulo: 'Novedades del sistema',
+        items: [
+            '🧮 Inventario: nuevo botón "Calcular ganancia". Marca productos (todos o uno por uno) y ve el total a sacar y la ganancia pura descontando la capital.',
+        ]
+    },
     {
         id: '2026-12-03-estimado',
         titulo: 'Novedades del sistema',
