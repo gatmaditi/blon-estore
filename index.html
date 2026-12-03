@@ -2175,7 +2175,7 @@
                 <div id="calc-capital-info" style="font-size:14px;color:#fff;margin-top:5px;">Marca un producto para ver su drop</div>
                 <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:14px;">
                     <div>
-                        <div style="font-size:12px;color:#aaa;">💵 Total de ventas (solo lo que entra)</div>
+                        <div style="font-size:12px;color:#aaa;">💵 Total en ventas</div>
                         <div id="calc-total" style="font-size:20px;font-weight:bold;color:#00cc66;">Bs 0.00</div>
                     </div>
                     <div>
@@ -2183,7 +2183,7 @@
                         <div id="calc-ganancia-valor" style="font-size:20px;font-weight:bold;color:#00cc66;">Bs 0.00</div>
                     </div>
                 </div>
-                <p style="color:#666; font-size:11px; margin:12px 0 0;">Total de ventas = precio × stock de lo seleccionado. Ganancia = total de ventas − capital del drop. Todo en Bs.</p>
+                <p style="color:#666; font-size:11px; margin:12px 0 0;">Total en ventas = precio × stock de lo seleccionado, en $ (con la tasa de Cotización). Ganancia = ventas − capital del drop, en Bs.</p>
             </div>
             <div id="lista-productos" class="productos-grid"></div>
         </div>
@@ -5422,7 +5422,8 @@ function calcActualizar() {
     document.getElementById('calc-capital-info').textContent = dropsUsados.length
         ? dropsUsados.map(d => `${d.nombre}: ${bsCalc(capitalTotalDrop(d))}`).join(' · ') + ` = ${bsCalc(capital)}`
         : 'Marca un producto para ver su drop';
-    document.getElementById('calc-total').textContent = bsCalc(total);
+    const tasaCalc = getCotizacionConfig().tasaBs || 12;
+    document.getElementById('calc-total').textContent = '$ ' + (total / tasaCalc).toFixed(2);
     const g = document.getElementById('calc-ganancia-valor');
     g.textContent = bsCalc(ganancia);
     g.style.color = ganancia >= 0 ? '#00cc66' : '#ff4d4d';
