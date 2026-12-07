@@ -80,12 +80,8 @@ class YapeListener : NotificationListenerService() {
 
         val m = regex.find(texto)
         val mRecibir = if (m == null) regexRecibir.find(texto) else null
-        if (m == null && mRecibir == null) {
-            if (esYape) {
-                estado().edit().putString("ultimaNotif", hora() + " · Yape, pero no es un pago: " + texto.take(120)).apply()
-            }
-            return
-        }
+        // Avisos que no son pagos (promociones de Yape): no se muestran
+        if (m == null && mRecibir == null) return
         estado().edit().putString("ultimaNotif", hora() + " · " + texto.take(120)).apply()
 
         val montoTxt = if (m != null) m.groupValues[2] else mRecibir!!.groupValues[1]

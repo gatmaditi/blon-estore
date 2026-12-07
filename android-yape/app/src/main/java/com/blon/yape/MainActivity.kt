@@ -658,7 +658,7 @@ class MainActivity : Activity() {
             casillasPin[i].text = when {
                 i >= txt.length -> ""
                 mostrarDigitos -> txt[i].toString()
-                else -> ""
+                else -> "●"
             }
         }
     }
@@ -836,38 +836,18 @@ class MainActivity : Activity() {
         SimpleDateFormat("MMMM yyyy", Locale("es", "BO")).format(mes.time)
             .replaceFirstChar { it.uppercase(Locale("es", "BO")) }
 
-    // Fila con ANTERIOR, el mes y SIGUIENTE (no deja ir más allá del mes actual)
+    // Mes en la esquina (arriba a la derecha). Toca para elegir entre los últimos 3 meses.
     private fun navegadorMes(): LinearLayout {
         val mes = mesVista!!
-        val actual = inicioMes(Calendar.getInstance())
-        val hayDespues = mes.timeInMillis < actual.timeInMillis
         val fila = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(4), 0, dp(4))
-        }
-        val antes = texto("ANTERIOR", 12f, colorSuave, true).apply {
-            setPadding(0, dp(8), 0, dp(8))
-            setOnClickListener {
-                mesVista = inicioMes((mes.clone() as Calendar).apply { add(Calendar.MONTH, -1) })
-                pintarHistorial()
-            }
-        }
-        val despues = texto("SIGUIENTE", 12f, if (hayDespues) colorSuave else colorTarjeta, true).apply {
             gravity = Gravity.END
-            setPadding(0, dp(8), 0, dp(8))
-            if (hayDespues) setOnClickListener {
-                mesVista = inicioMes((mes.clone() as Calendar).apply { add(Calendar.MONTH, 1) })
-                pintarHistorial()
-            }
+            setPadding(0, dp(2), 0, dp(4))
         }
-        val centro = texto(nombreMes(mes), 16f, colorTexto, true).apply {
-            gravity = Gravity.CENTER
+        fila.addView(texto(nombreMes(mes), 13f, colorSuave, true).apply {
+            setPadding(dp(10), dp(6), 0, dp(6))
             setOnClickListener { selectorAbierto = !selectorAbierto; pintarHistorial() }
-        }
-        fila.addView(antes, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        fila.addView(centro, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 2f))
-        fila.addView(despues, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        })
         return fila
     }
 
