@@ -3820,8 +3820,8 @@ function abrirDetalleEstimado(id) {
     const drop = estado.drops.find(d => d.id === est.dropId);
     document.getElementById('detalle-estimado-titulo').textContent = '⏳ ' + est.dropNombre;
 
-    const fila = (label, valor) => `<div class="item"><span class="label">${label}</span><span class="valor">${valor}</span></div>`;
-    const dias = (label, n) => fila(label, `<span style="color:#ffaa00;font-weight:bold;">${n} día(s)</span>`);
+    const fila = (label, valor) => `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:7px 0;border-bottom:1px solid #2a2a2a;"><span style="color:#aaa;font-size:13px;">${label}</span><span style="color:#fff;font-size:13px;text-align:right;">${valor}</span></div>`;
+    const dias = (label, n) => fila(label, `<b style="color:#ffaa00;">${n} día(s)</b>`);
 
     let filas = fila('💳 Envío pagado', est.fechaEnvio || 'No registrado');
     if (est.llegoChile) {
@@ -3845,8 +3845,16 @@ function abrirDetalleEstimado(id) {
         filas += dias('🚚 Recepción → en camino', calcularDiasEntre(est.timestampConfirmado || est.timestampRecibidoChile, est.timestampEnCamino));
         filas += fila('🚚 En camino a Bolivia', est.fechaEnCamino);
     }
-    if (est.aduanas) filas += fila('🛃 En aduanas', est.fechaAduanas);
-    if (est.liberado) filas += fila('🟣 Liberado', est.fechaLiberado);
+    if (est.aduanas) {
+        if (est.enCamino) filas += dias('🛃 En camino → aduanas', calcularDiasEntre(est.timestampEnCamino, est.timestampAduanas));
+        filas += fila('🛃 En aduanas', est.fechaAduanas);
+        if (est.liberado) filas += dias('🛃 Días en aduanas (hasta liberado)', calcularDiasEntre(est.timestampAduanas, est.timestampLiberado));
+        else filas += dias('🛃 Días en aduanas hasta hoy', calcularDiasDesde(est.timestampAduanas));
+    }
+    if (est.liberado) {
+        filas += fila('🟣 Liberado', est.fechaLiberado);
+        if (est.listo) filas += dias('🟣 Liberado → listo', calcularDiasEntre(est.timestampLiberado, est.timestampListo));
+    }
     if (est.listo) filas += fila('📦 Listo para entrega', est.fechaListo);
     if (est.llegoBolivia) {
         filas += dias('🚚 Importadora → Bolivia', calcularDiasEntre(est.timestampConfirmado || est.timestampRecibidoChile, est.timestampLlegoBolivia));
