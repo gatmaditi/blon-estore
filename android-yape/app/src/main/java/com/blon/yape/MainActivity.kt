@@ -39,6 +39,11 @@ import org.json.JSONArray
 import java.net.HttpURLConnection
 import java.net.URL
 import java.text.SimpleDateFormat
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
@@ -57,13 +62,43 @@ class MainActivity : Activity() {
 
     private val PIN = "2007"
 
+    // Ojo de línea (igual al del sistema de QR). Con raya = contraseña visible.
+    private class OjoView(ctx: Context) : View(ctx) {
+        var tachado = false
+            set(valor) { field = valor; invalidate() }
+        private val color = Color.parseColor("#E1BEE7")
+        private val pincel = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.color = Color.parseColor("#E1BEE7"); style = Paint.Style.STROKE; strokeWidth = 3f; strokeCap = Paint.Cap.ROUND
+        }
+        private val relleno = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = Color.parseColor("#E1BEE7"); style = Paint.Style.FILL }
+
+        override fun onDraw(c: Canvas) {
+            super.onDraw(c)
+            val w = width.toFloat()
+            val h = height.toFloat()
+            val cx = w / 2f
+            val cy = h / 2f
+            val rx = w * 0.45f
+            val ry = h * 0.22f
+            val contorno = Path().apply {
+                moveTo(cx - rx, cy)
+                quadTo(cx, cy - ry * 2f, cx + rx, cy)
+                quadTo(cx, cy + ry * 2f, cx - rx, cy)
+                close()
+            }
+            c.drawPath(contorno, pincel)
+            c.drawCircle(cx, cy, h * 0.11f, relleno)
+            if (tachado) c.drawLine(w * 0.15f, h * 0.85f, w * 0.85f, h * 0.15f, pincel)
+        }
+    }
+
     private var dens = 1f
     private var pagos: List<Pago> = emptyList()
     private var errorCarga: String? = null
     private var desbloqueado = false
     private var avisoVisto = false
     private var mostrarDigitos = false
-    private var ojoPin: TextView? = null
+    private var ojoPin: OjoView? = null
     // Tipo de teclado que oculta los dígitos (puntos); el ojito cambia a numérico normal para verlos
     private val TIPO_OCULTO = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
     private lateinit var pantallaPin: LinearLayout
@@ -564,16 +599,11 @@ class MainActivity : Activity() {
             casillasPin.add(c)
             fila.addView(c)
         }
-        ojoPin = TextView(this).apply {
-            text = "MOSTRAR"
-            textSize = 12f
-            typeface = Typeface.DEFAULT_BOLD
-            letterSpacing = 0.08f
-            setTextColor(Color.parseColor("#E1BEE7"))
-            setPadding(dp(8), 0, 0, 0)
+        ojoPin = OjoView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(34), dp(34)).apply { setMargins(dp(10), 0, 0, 0) }
             setOnClickListener {
                 mostrarDigitos = !mostrarDigitos
-                text = if (mostrarDigitos) "OCULTAR" else "MOSTRAR"
+                tachado = mostrarDigitos
                 pintarCasillas()
             }
         }
@@ -643,7 +673,7 @@ class MainActivity : Activity() {
     private fun pedirPin() {
         pintarSaludoPin()
         mostrarDigitos = false
-        ojoPin?.text = "MOSTRAR"
+        ojoPin?.let { it.tachado = false; it.invalidate() }
         val tienda = getSharedPreferences("estado", MODE_PRIVATE).getString("tiendaNombre", "") ?: ""
         vinculadoPin.text = "Vinculado a: ${if (tienda.isEmpty()) "tu tienda" else tienda}"
         versionPin.text = "Versión ${versionApp()}"
@@ -779,6 +809,7 @@ class MainActivity : Activity() {
 
     // Mes que se está mirando en el historial (empieza en el mes actual)
     private var mesVista: Calendar? = null
+    private var selectorAbierto = false
 
     private fun inicioMes(c: Calendar): Calendar = (c.clone() as Calendar).apply {
         set(Calendar.DAY_OF_MONTH, 1)
@@ -830,11 +861,47 @@ class MainActivity : Activity() {
                 pintarHistorial()
             }
         }
-        val centro = texto(nombreMes(mes), 16f, colorTexto, true).apply { gravity = Gravity.CENTER }
+        val centro = texto(nombreMes(mes), 16f, colorTexto, true).apply {
+            gravity = Gravity.CENTER
+            setOnClickListener { selectorAbierto = !selectorAbierto; pintarHistorial() }
+        }
         fila.addView(antes, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         fila.addView(centro, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 2f))
         fila.addView(despues, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         return fila
+    }
+
+    private fun selectorMes(): LinearLayout {
+        val mes = mesVista!!
+        val hoy = inicioMes(Calendar.getInstance())
+        val caja = tarjeta(colorTarjeta)
+        caja.addView(texto("Selecciona un mes", 15f, colorTexto, true))
+        caja.addView(texto("Por ahora solo puedes ver los últimos 3 meses.", 12f, colorSuave).apply { setPadding(0, dp(2), 0, dp(6)) })
+        for (i in 0..2) {
+            val opcion = inicioMes((hoy.clone() as Calendar).apply { add(Calendar.MONTH, -i) })
+            val seleccionado = opcion.get(Calendar.YEAR) == mes.get(Calendar.YEAR) && opcion.get(Calendar.MONTH) == mes.get(Calendar.MONTH)
+            val fila = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, dp(12), 0, dp(12))
+                setOnClickListener {
+                    mesVista = opcion
+                    selectorAbierto = false
+                    pintarHistorial()
+                }
+            }
+            fila.addView(texto(nombreMes(opcion), 15f, colorTexto), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            val radio = View(this).apply {
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    shape = android.graphics.drawable.GradientDrawable.OVAL
+                    setColor(if (seleccionado) Color.parseColor("#4ADE80") else Color.TRANSPARENT)
+                    setStroke(dp(2), if (seleccionado) Color.parseColor("#4ADE80") else colorSuave)
+                }
+            }
+            fila.addView(radio, LinearLayout.LayoutParams(dp(20), dp(20)))
+            caja.addView(fila)
+        }
+        return caja
     }
 
     private fun tarjetaPago(p: Pago): LinearLayout {
@@ -874,6 +941,7 @@ class MainActivity : Activity() {
         val delMes = if (q.isNotEmpty()) coinciden else coinciden.filter { mismoMes(it.fechaMs, mes) }
 
         if (q.isEmpty()) lista.addView(navegadorMes())
+        if (q.isEmpty() && selectorAbierto) lista.addView(selectorMes())
 
         if (delMes.isEmpty() && errorCarga == null) {
             val aviso = if (q.isNotEmpty()) "Nada coincide con \"$q\"." else "No hay pagos en este mes."
