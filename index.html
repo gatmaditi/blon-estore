@@ -4885,12 +4885,21 @@ let qrEspera = null;
 function iniciarEsperaPagoQr(total) {
     const monto = Number(total) || 0;
     if (qrEspera) { qrEspera.monto = Number(total) || 0; return; }
-    qrEspera = { monto: monto, desde: Date.now() - 30000, procesando: false, timer: null };
+    qrEspera = { monto: monto, desde: Date.now() - 30000, procesando: false, timer: null, canal: null };
     qrEspera.timer = setInterval(revisarPagoQr, 1500);
+    // Aviso al instante cuando llega un pago nuevo (además de la revisión cada 1.5 s)
+    try {
+        qrEspera.canal = supabaseClient.channel('pagos-yape-qr')
+            .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'pagos_yape' }, () => revisarPagoQr())
+            .subscribe();
+    } catch (e) { /* sin tiempo real: queda la revisión cada 1.5 s */ }
 }
 
 function detenerEsperaPagoQr() {
-    if (qrEspera) clearInterval(qrEspera.timer);
+    if (qrEspera) {
+        clearInterval(qrEspera.timer);
+        try { if (qrEspera.canal) supabaseClient.removeChannel(qrEspera.canal); } catch (e) { /* nada que cerrar */ }
+    }
     qrEspera = null;
 }
 
