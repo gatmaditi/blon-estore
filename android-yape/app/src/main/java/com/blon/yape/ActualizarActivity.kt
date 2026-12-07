@@ -47,7 +47,7 @@ class ActualizarActivity : Activity() {
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         }
 
-        caja.addView(titulo("🆕", 48f, Color.WHITE, false))
+        caja.addView(titulo("", 48f, Color.WHITE, false))
         caja.addView(titulo("Nueva actualización", 22f, Color.WHITE, true))
         caja.addView(titulo("Versión $build lista para instalar", 15f, Color.parseColor("#9E9E9E"), false))
 

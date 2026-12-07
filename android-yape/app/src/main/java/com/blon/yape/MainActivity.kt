@@ -39,6 +39,8 @@ import org.json.JSONArray
 import java.net.HttpURLConnection
 import java.net.URL
 import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 
@@ -49,7 +51,8 @@ class MainActivity : Activity() {
         val nombre: String,
         val compra: String,
         val creado: String,
-        val usado: Boolean
+        val usado: Boolean,
+        val fechaMs: Long = 0L
     )
 
     private val PIN = "2007"
@@ -232,7 +235,7 @@ class MainActivity : Activity() {
         raiz.addView(texto("Historial de pagos", 17f, colorTexto, true))
         cargaTexto = texto("", 13f, colorCargando)
         raiz.addView(cargaTexto)
-        botonHistorial = boton("🔒 Cargar historial") { pedirPin() }
+        botonHistorial = boton("Cargar historial") { pedirPin() }
         raiz.addView(botonHistorial)
         buscador = EditText(this).apply {
             hint = "Buscar por nombre, compra o monto"
@@ -294,11 +297,11 @@ class MainActivity : Activity() {
                 actualizacion = nueva
                 if (nueva == null) {
                     bannerCard.visibility = View.GONE
-                    if (!automatico) Toast.makeText(this, "✅ Ya tienes la versión más reciente", Toast.LENGTH_SHORT).show()
+                    if (!automatico) Toast.makeText(this, "Ya tienes la versión más reciente", Toast.LENGTH_SHORT).show()
                     alTerminar?.invoke(false)
                 } else {
                     bannerCard.background = redondeado(colorAzul, 14)
-                    bannerTexto.text = "🆕 Nueva versión disponible. Toca aquí para actualizar"
+                    bannerTexto.text = "Nueva versión disponible. Toca aquí para actualizar"
                     bannerCard.visibility = View.VISIBLE
                     mostrarDialogoActualizar(nueva)
                     alTerminar?.invoke(true)
@@ -315,12 +318,12 @@ class MainActivity : Activity() {
             NotificationListenerService.requestRebind(ComponentName(this, YapeListener::class.java))
         } catch (e: Exception) { /* sin permiso o servicio apagado */ }
         if (!mostrarResultado) return
-        Toast.makeText(this, "🔎 Buscando avisos de Yape...", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, "Buscando avisos de Yape...", Toast.LENGTH_SHORT).show()
         Handler(Looper.getMainLooper()).postDelayed({
             val p = getSharedPreferences("estado", MODE_PRIVATE)
             val hora = p.getLong("revisionHora", 0L)
             val n = p.getInt("revisionCantidad", 0)
-            val msg = if (hora >= inicio && n > 0) "✅ Se cargó $n aviso(s) de pago nuevo(s)"
+            val msg = if (hora >= inicio && n > 0) "Se cargó $n aviso(s) de pago nuevo(s)"
                       else "No hay avisos nuevos"
             Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
         }, 3500)
@@ -352,7 +355,7 @@ class MainActivity : Activity() {
         )
         bannerCard.background = redondeado(colorAzul, 14)
         bannerCard.visibility = View.VISIBLE
-        bannerTexto.text = "⬇️ Descargando actualización..."
+        bannerTexto.text = "Descargando actualización..."
 
         Thread {
             var terminado = false
@@ -362,7 +365,7 @@ class MainActivity : Activity() {
                 if (!c.moveToFirst()) {
                     c.close()
                     terminado = true
-                    runOnUiThread { mostrarErrorBanner("❌ No se pudo descargar la actualización") }
+                    runOnUiThread { mostrarErrorBanner("No se pudo descargar la actualización") }
                     continue
                 }
                 val estado = c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
@@ -377,11 +380,11 @@ class MainActivity : Activity() {
                     }
                     DownloadManager.STATUS_FAILED -> {
                         terminado = true
-                        runOnUiThread { mostrarErrorBanner("❌ No se pudo descargar la actualización") }
+                        runOnUiThread { mostrarErrorBanner("No se pudo descargar la actualización") }
                     }
                     else -> {
                         val pct = if (total > 0) bajado * 100 / total else 0
-                        runOnUiThread { bannerTexto.text = "⬇️ Descargando actualización... $pct%" }
+                        runOnUiThread { bannerTexto.text = "Descargando actualización... $pct%" }
                     }
                 }
             }
@@ -389,7 +392,7 @@ class MainActivity : Activity() {
     }
 
     private fun instalar(uri: Uri) {
-        bannerTexto.text = "✅ Descarga lista. Confirma la instalación."
+        bannerTexto.text = "Descarga lista. Confirma la instalación."
         val i = Intent(Intent.ACTION_VIEW)
             .setDataAndType(uri, "application/vnd.android.package-archive")
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -451,7 +454,7 @@ class MainActivity : Activity() {
 
         estadoCard.background = redondeado(if (acceso) colorVerde else colorRojo, 14)
         estadoCard.removeAllViews()
-        estadoCard.addView(texto(if (acceso) "✅ Todo listo" else "❌ Falta activar", 18f, Color.WHITE, true))
+        estadoCard.addView(texto(if (acceso) "Todo listo" else "Falta activar", 18f, Color.WHITE, true))
         estadoCard.addView(texto(
             if (acceso) "La app está leyendo tus avisos de Yape."
             else "Toca \"Abrir acceso\" y activa Yape Avisos en la lista.",
@@ -461,7 +464,7 @@ class MainActivity : Activity() {
         infoNotif.text = p.getString("ultimaNotif", "ninguna todavía")
         val pendientes = Pendientes.cantidad(this)
         infoEnvio.text = (p.getString("ultimoEnvio", "ninguno todavía") ?: "") +
-            (if (pendientes > 0) "\n⏳ Pendientes por enviar: $pendientes" else "")
+            (if (pendientes > 0) "\nPendientes por enviar: $pendientes" else "")
 
         val nombre = p.getString("qrNombre", "") ?: ""
         val tienda = p.getString("tiendaNombre", "") ?: ""
@@ -481,7 +484,7 @@ class MainActivity : Activity() {
             } else {
                 // Primera vez: tarjeta de bienvenida grande
                 bienvenidaCard.visibility = View.VISIBLE
-                bienvenidaTitulo.text = "¡Bienvenido, $primero! 👋"
+                bienvenidaTitulo.text = "¡Bienvenido, $primero! "
                 bienvenidaSub.text = "Tus pagos de Yape quedan conectados a ${if (tienda.isEmpty()) "tu tienda" else tienda}."
                 saludo.text = ""
             }
@@ -562,13 +565,15 @@ class MainActivity : Activity() {
             fila.addView(c)
         }
         ojoPin = TextView(this).apply {
-            text = "👁"
-            textSize = 22f
+            text = "MOSTRAR"
+            textSize = 12f
+            typeface = Typeface.DEFAULT_BOLD
+            letterSpacing = 0.08f
             setTextColor(Color.parseColor("#E1BEE7"))
             setPadding(dp(8), 0, 0, 0)
             setOnClickListener {
                 mostrarDigitos = !mostrarDigitos
-                text = if (mostrarDigitos) "🙈" else "👁"
+                text = if (mostrarDigitos) "OCULTAR" else "MOSTRAR"
                 pintarCasillas()
             }
         }
@@ -623,7 +628,7 @@ class MainActivity : Activity() {
             casillasPin[i].text = when {
                 i >= txt.length -> ""
                 mostrarDigitos -> txt[i].toString()
-                else -> "●"
+                else -> ""
             }
         }
     }
@@ -638,7 +643,7 @@ class MainActivity : Activity() {
     private fun pedirPin() {
         pintarSaludoPin()
         mostrarDigitos = false
-        ojoPin?.text = "👁"
+        ojoPin?.text = "MOSTRAR"
         val tienda = getSharedPreferences("estado", MODE_PRIVATE).getString("tiendaNombre", "") ?: ""
         vinculadoPin.text = "Vinculado a: ${if (tienda.isEmpty()) "tu tienda" else tienda}"
         versionPin.text = "Versión ${versionApp()}"
@@ -676,7 +681,7 @@ class MainActivity : Activity() {
         when {
             pin.length < 4 -> msgPin.text = "Escribe los 4 dígitos."
             pin != PIN -> {
-                msgPin.text = "❌ Clave incorrecta. Intenta de nuevo."
+                msgPin.text = "Clave incorrecta. Intenta de nuevo."
                 campoPin.setText("")
                 pintarCasillas()
             }
@@ -695,7 +700,7 @@ class MainActivity : Activity() {
     private fun cargarTodo(alTerminar: ((Boolean) -> Unit)?) {
         pintarEstado()
         cargaTexto.setTextColor(colorCargando)
-        cargaTexto.text = "⏳ Cargando datos..."
+        cargaTexto.text = "Cargando datos..."
         Thread {
             var err: String? = null
             var nuevos: List<Pago> = pagos
@@ -715,7 +720,7 @@ class MainActivity : Activity() {
             }
 
             if (desbloqueado) try {
-                val arr = JSONArray(get("pagos_yape?select=id,monto,nombre,compra,creado,usado&order=creado.desc&limit=100"))
+                val arr = JSONArray(get("pagos_yape?select=id,monto,nombre,compra,creado,usado&order=creado.desc&limit=500"))
                 nuevos = (0 until arr.length()).map { i ->
                     val o = arr.getJSONObject(i)
                     Pago(
@@ -723,7 +728,8 @@ class MainActivity : Activity() {
                         nombre = if (o.isNull("nombre")) "" else o.optString("nombre", ""),
                         compra = if (o.isNull("compra")) "" else o.optString("compra", ""),
                         creado = formatoFecha(o.optString("creado", "")),
-                        usado = o.optBoolean("usado", false)
+                        usado = o.optBoolean("usado", false),
+                        fechaMs = parseIsoMs(o.optString("creado", ""))
                     )
                 }
             } catch (e: Exception) {
@@ -740,10 +746,10 @@ class MainActivity : Activity() {
                 pintarHistorial()
                 if (errFinal == null) {
                     cargaTexto.setTextColor(colorOk)
-                    cargaTexto.text = "✅ Datos cargados"
+                    cargaTexto.text = "Datos cargados"
                 } else {
                     cargaTexto.setTextColor(colorMal)
-                    cargaTexto.text = "❌ $errFinal"
+                    cargaTexto.text = "$errFinal"
                 }
                 alTerminar?.invoke(errFinal == null)
             }
@@ -771,6 +777,82 @@ class MainActivity : Activity() {
         ""
     }
 
+    // Mes que se está mirando en el historial (empieza en el mes actual)
+    private var mesVista: Calendar? = null
+
+    private fun inicioMes(c: Calendar): Calendar = (c.clone() as Calendar).apply {
+        set(Calendar.DAY_OF_MONTH, 1)
+        set(Calendar.HOUR_OF_DAY, 0)
+        set(Calendar.MINUTE, 0)
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+    }
+
+    private fun mismoMes(ms: Long, mes: Calendar): Boolean {
+        val c = Calendar.getInstance().apply { timeInMillis = ms }
+        return c.get(Calendar.YEAR) == mes.get(Calendar.YEAR) && c.get(Calendar.MONTH) == mes.get(Calendar.MONTH)
+    }
+
+    private fun parseIsoMs(iso: String): Long = try {
+        val f = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US)
+        f.timeZone = TimeZone.getTimeZone("UTC")
+        f.parse(iso.take(19))?.time ?: 0L
+    } catch (e: Exception) {
+        0L
+    }
+
+    private fun nombreMes(mes: Calendar): String =
+        SimpleDateFormat("MMMM yyyy", Locale("es", "BO")).format(mes.time)
+            .replaceFirstChar { it.uppercase(Locale("es", "BO")) }
+
+    // Fila con ANTERIOR, el mes y SIGUIENTE (no deja ir más allá del mes actual)
+    private fun navegadorMes(): LinearLayout {
+        val mes = mesVista!!
+        val actual = inicioMes(Calendar.getInstance())
+        val hayDespues = mes.timeInMillis < actual.timeInMillis
+        val fila = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(4), 0, dp(4))
+        }
+        val antes = texto("ANTERIOR", 12f, colorSuave, true).apply {
+            setPadding(0, dp(8), 0, dp(8))
+            setOnClickListener {
+                mesVista = inicioMes((mes.clone() as Calendar).apply { add(Calendar.MONTH, -1) })
+                pintarHistorial()
+            }
+        }
+        val despues = texto("SIGUIENTE", 12f, if (hayDespues) colorSuave else colorTarjeta, true).apply {
+            gravity = Gravity.END
+            setPadding(0, dp(8), 0, dp(8))
+            if (hayDespues) setOnClickListener {
+                mesVista = inicioMes((mes.clone() as Calendar).apply { add(Calendar.MONTH, 1) })
+                pintarHistorial()
+            }
+        }
+        val centro = texto(nombreMes(mes), 16f, colorTexto, true).apply { gravity = Gravity.CENTER }
+        fila.addView(antes, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        fila.addView(centro, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 2f))
+        fila.addView(despues, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        return fila
+    }
+
+    private fun tarjetaPago(p: Pago): LinearLayout {
+        val tarjetaPago = tarjeta(colorTarjeta)
+        val monto = String.format(Locale.US, "%.2f", p.monto)
+        val quien = if (p.nombre.isEmpty()) "Sin nombre" else p.nombre
+        tarjetaPago.addView(texto("Bs $monto  ·  $quien", 15f, colorTexto, true))
+        tarjetaPago.addView(texto(if (p.compra.isNotEmpty()) p.compra else "Sin compra registrada", 13f, colorSuave))
+        val (estadoTxt, color) = when {
+            !p.usado -> "Pendiente (sin venta)" to colorPendiente
+            p.compra.isNotEmpty() -> "Vendido" to colorOk
+            else -> "Usado" to colorSuave
+        }
+        val hora = SimpleDateFormat("HH:mm", Locale.US).format(Date(p.fechaMs))
+        tarjetaPago.addView(texto("$hora  ·  $estadoTxt", 13f, color))
+        return tarjetaPago
+    }
+
     private fun pintarHistorial() {
         if (!::lista.isInitialized) return
         botonHistorial.visibility = if (desbloqueado) View.GONE else View.VISIBLE
@@ -778,36 +860,36 @@ class MainActivity : Activity() {
         lista.removeAllViews()
         if (!desbloqueado) return
         errorCarga?.let { lista.addView(texto(it, 14f, colorMal)) }
+        if (mesVista == null) mesVista = inicioMes(Calendar.getInstance())
+        val mes = mesVista!!
 
         val q = buscador.text.toString().trim().lowercase(Locale.getDefault()).replace(',', '.')
-        val filtrados = pagos.filter { p ->
+        val coinciden = pagos.filter { p ->
             q.isEmpty() ||
                 p.nombre.lowercase(Locale.getDefault()).contains(q) ||
                 p.compra.lowercase(Locale.getDefault()).contains(q) ||
                 String.format(Locale.US, "%.2f", p.monto).contains(q)
         }
+        // Al buscar se miran todos los meses; sin buscar, solo el mes elegido
+        val delMes = if (q.isNotEmpty()) coinciden else coinciden.filter { mismoMes(it.fechaMs, mes) }
 
-        if (filtrados.isEmpty() && errorCarga == null) {
-            val aviso = if (q.isEmpty()) "Todavía no hay pagos." else "Nada coincide con \"$q\"."
+        if (q.isEmpty()) lista.addView(navegadorMes())
+
+        if (delMes.isEmpty() && errorCarga == null) {
+            val aviso = if (q.isNotEmpty()) "Nada coincide con \"$q\"." else "No hay pagos en este mes."
             lista.addView(texto(aviso, 14f, colorSuave))
         }
 
-        for (p in filtrados) {
-            val tarjetaPago = tarjeta(colorTarjeta)
-            val monto = String.format(Locale.US, "%.2f", p.monto)
-            val quien = if (p.nombre.isEmpty()) "Sin nombre" else p.nombre
-            tarjetaPago.addView(texto("Bs $monto  ·  $quien", 15f, colorTexto, true))
-            tarjetaPago.addView(texto(
-                if (p.compra.isNotEmpty()) "🛍️ ${p.compra}" else "🛍️ Sin compra registrada",
-                13f, colorSuave
-            ))
-            val (estadoTxt, color) = when {
-                !p.usado -> "⏳ Pendiente (sin venta)" to colorPendiente
-                p.compra.isNotEmpty() -> "✅ Vendido" to colorOk
-                else -> "✔ Usado" to colorSuave
-            }
-            tarjetaPago.addView(texto("${p.creado}  ·  $estadoTxt", 13f, color))
-            lista.addView(tarjetaPago)
+        // Agrupado por día, con el nombre del día (lunes, martes, ...)
+        val porDia = LinkedHashMap<String, MutableList<Pago>>()
+        val claveDia = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+        for (p in delMes) porDia.getOrPut(claveDia.format(Date(p.fechaMs))) { mutableListOf() }.add(p)
+        val formatoDia = SimpleDateFormat("EEEE d 'de' MMMM", Locale("es", "BO"))
+        for (lote in porDia.values) {
+            val nombreDia = formatoDia.format(Date(lote[0].fechaMs))
+                .replaceFirstChar { it.uppercase(Locale("es", "BO")) }
+            lista.addView(texto(nombreDia, 13f, colorSuave, true).apply { setPadding(0, dp(12), 0, dp(6)) })
+            for (p in lote) lista.addView(tarjetaPago(p))
         }
     }
 }
