@@ -2892,7 +2892,8 @@ async function cargarEstadoDesdeNube() {
         let local = null;
         try { local = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null'); } catch (e) { local = null; }
         const localTieneDatos = !!(local && ((local.ventas || []).length || (local.productos || []).length));
-        const usarLocal = !!(localTieneDatos && ((local.modificadoEn || 0) > (nube.modificadoEn || 0) || (local.ventas || []).length > (nube.ventas || []).length));
+        // Gana lo guardado más recientemente (la cantidad de ventas ya no decide)
+        const usarLocal = !!(localTieneDatos && (local.modificadoEn || 0) > (nube.modificadoEn || 0));
         sincronizandoDesdeNube = true;
         estado = usarLocal ? local : nube;
         if (!estado.config) estado.config = { nombre: 'Mi Tienda', logo: null, moneda: 'Bs' };
