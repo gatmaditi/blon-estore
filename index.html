@@ -2926,6 +2926,13 @@ async function guardarEnNube() {
     const tiendaVacia = !(estado.productos || []).length && !(estado.ventas || []).length && !(estado.clientes || []).length;
     if (tiendaVacia) { console.warn('Guardado en la nube omitido: la tienda está vacía'); return; }
     try {
+        // Si otro aparato guardó cambios más nuevos, no los pisamos con datos viejos
+        const { data: cabecera } = await supabaseClient.from('estado_tienda').select('mod:data->modificadoEn').eq('id', ESTADO_ID).single();
+        const modNube = Number(cabecera && cabecera.mod) || 0;
+        if (modNube > (Number(estado.modificadoEn) || 0)) {
+            notify('⚠️ Hay cambios más nuevos en la nube. Recarga la página para verlos.', 'error');
+            return;
+        }
         await supabaseClient.from('estado_tienda').upsert({ id: ESTADO_ID, data: estado, updated_at: new Date().toISOString() });
     } catch (e) { console.error('Error guardando en la nube:', e); }
 }
@@ -8104,6 +8111,13 @@ document.addEventListener('webkitfullscreenchange', () => {
 // ===== Novedades: se muestran una sola vez por cada cambio nuevo =====
 // Cada vez que se agregue algo nuevo, se pone arriba una entrada nueva con un id distinto.
 const NOVEDADES = [
+    {
+        id: '2026-12-09-sincronia',
+        titulo: 'Novedades del sistema',
+        items: [
+            'Ya no se pisan los cambios: si otro aparato guardó algo más nuevo, la tienda te avisa en lugar de borrarlo.',
+        ]
+    },
     {
         id: '2026-12-07-qr',
         titulo: 'Novedades del sistema',
