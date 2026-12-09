@@ -6860,7 +6860,7 @@ function abrirDetalleVenta(index) {
     
     container.innerHTML = `
         <div class="info-venta">
-            <div class="item"><span class="label">📋 Venta #</span><span class="valor">${index + 1}</span></div>
+            <div class="item"><span class="label">📋 Venta${compra.length > 1 ? 's' : ''} #</span><span class="valor">${compra.map(v => estado.ventas.indexOf(v) + 1).join(', ')}</span></div>
             <div class="item"><span class="label">📅 Fecha</span><span class="valor">${venta.fecha}</span></div>
             <div class="item"><span class="label">⏰ Hora</span><span class="valor">${venta.hora}</span></div>
             <div class="item"><span class="label">👤 Cliente</span><span class="valor">${venta.cliente}</span></div>
@@ -8112,6 +8112,13 @@ document.addEventListener('webkitfullscreenchange', () => {
 // ===== Novedades: se muestran una sola vez por cada cambio nuevo =====
 // Cada vez que se agregue algo nuevo, se pone arriba una entrada nueva con un id distinto.
 const NOVEDADES = [
+    {
+        id: '2026-12-09-ventas',
+        titulo: 'Novedades del sistema',
+        items: [
+            'En el detalle de venta, una compra con varios productos muestra todos sus números: por ejemplo, Ventas #5, 6, 7.',
+        ]
+    },
     {
         id: '2026-12-09-sincronia',
         titulo: 'Novedades del sistema',
