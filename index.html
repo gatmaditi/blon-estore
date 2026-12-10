@@ -6858,6 +6858,18 @@ function abrirDetalleVenta(index) {
             <button class="btn btn-secondary" style="width:100%;margin-top:10px;" onclick="abrirModalAdjuntarVenta(${estado.ventas.indexOf(venta)})">🔗 Adjuntar venta del mismo cliente</button>
         </div>`;
     
+    const cuotasCompra = compra.flatMap(v => v.cuotas || []);
+    const pagadoCompra = cuotasCompra.reduce((s, c) => s + (c.monto || 0), 0);
+    const saldoCompra = Math.max(0, totalCompra - pagadoCompra);
+    const cuotasHtml = cuotasCompra.length > 0 ? `
+        <div class="productos-venta" style="margin-top:10px;">
+            <div style="font-weight:bold;margin-bottom:8px;color:#ff8800;">💳 Pagos a cuotas</div>
+            <div class="item-prod"><span>Pagado</span><span>${formatMoney(pagadoCompra)} de ${formatMoney(totalCompra)}</span></div>
+            <div class="item-prod" style="border-top:1px solid #333;padding-top:6px;margin-top:6px;"><span><b>Saldo</b></span><span><b style="color:${saldoCompra > 0 ? '#ff8800' : '#4caf50'};">${saldoCompra > 0 ? formatMoney(saldoCompra) : 'Pagado completo'}</b></span></div>
+            ${cuotasCompra.map((c, i) => `<div class="item-prod"><span>Cuota ${i + 1}<br><small style="color:#888;">${c.fecha}</small></span><span>${formatMoney(c.monto)}</span></div>`).join('')}
+            ${saldoCompra > 0 ? `<button class="btn btn-secondary" style="width:100%;margin-top:10px;" onclick="agregarCuotaVenta(${estado.ventas.indexOf(venta)})">➕ Agregar cuota</button>` : ''}
+        </div>` : '';
+
     container.innerHTML = `
         <div class="info-venta">
             <div class="item"><span class="label">📋 Venta${compra.length > 1 ? 's' : ''} #</span><span class="valor">${compra.map(v => estado.ventas.indexOf(v) + 1).join(', ')}</span></div>
@@ -6876,6 +6888,8 @@ function abrirDetalleVenta(index) {
             ${venta.productoPortada ? `<div style="margin-top:8px;text-align:center;"><img src="${venta.productoPortada}" style="max-width:150px;max-height:150px;object-fit:contain;border-radius:8px;"></div>` : ''}
         </div>
         ${otrosProductosHtml}
+        ${cuotasCompra.length === 0 && totalCompra > 0 ? `<button class="btn btn-secondary" style="width:100%;margin-top:10px;" onclick="agregarCuotaVenta(${estado.ventas.indexOf(venta)})">💳 Pagar en cuotas</button>` : ''}
+        ${cuotasHtml}
         <div style="margin-top:10px;"><div style="font-weight:bold;margin-bottom:8px;color:#ff8800;">📸 Fotos de entrega</div>${fotosHtml}</div>
         <div style="margin-top:10px;background:#0d0d0f;border-radius:8px;padding:10px;">
             <div style="font-size:12px;color:#888;">📌 Estado: <span class="badge-venta">${venta.estado || 'completada'}</span></div>
@@ -6883,6 +6897,23 @@ function abrirDetalleVenta(index) {
         <button class="btn btn-secondary" style="width:100%;margin-top:10px;" onclick="abrirModalEditarFechaVenta(${index})">✏️ Editar Fecha de esta Venta</button>
     `;
     document.getElementById('modalDetalleVenta').classList.add('active');
+}
+function agregarCuotaVenta(index) {
+    const venta = estado.ventas[index];
+    if (!venta) return;
+    const compra = agruparCompras(estado.ventas).find(g => g.includes(venta)) || [venta];
+    const total = compra.reduce((s, v) => s + (v.total || 0), 0);
+    const pagado = compra.reduce((s, v) => s + (v.cuotas || []).reduce((a, c) => a + (c.monto || 0), 0), 0);
+    const saldo = Math.max(0, total - pagado);
+    const txt = window.prompt(`Monto de la cuota (saldo pendiente: ${formatMoney(saldo)})`, saldo.toFixed(2));
+    if (txt === null) return;
+    const monto = parseFloat(String(txt).replace(',', '.'));
+    if (!monto || monto <= 0) { alert('Escribe un monto válido'); return; }
+    if (monto > saldo + 0.01) { alert(`La cuota es mayor al saldo (${formatMoney(saldo)})`); return; }
+    const ahora = getFechaHora();
+    compra[0].cuotas = [...(compra[0].cuotas || []), { monto: Math.round(monto * 100) / 100, fecha: ahora.fecha + ' ' + ahora.hora }];
+    guardarEstado();
+    abrirDetalleVenta(index);
 }
 let adjuntarVentaIndex = null;
 
@@ -8112,6 +8143,13 @@ document.addEventListener('webkitfullscreenchange', () => {
 // ===== Novedades: se muestran una sola vez por cada cambio nuevo =====
 // Cada vez que se agregue algo nuevo, se pone arriba una entrada nueva con un id distinto.
 const NOVEDADES = [
+    {
+        id: '2026-12-09-cuotas',
+        titulo: 'Novedades del sistema',
+        items: [
+            'Pagos a cuotas: en el detalle de una venta toca "Pagar en cuotas" o "Agregar cuota". Ahí ves cuánto se ha pagado, el saldo y cada cuota con su fecha.',
+        ]
+    },
     {
         id: '2026-12-09-ventas',
         titulo: 'Novedades del sistema',
