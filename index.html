@@ -7258,18 +7258,7 @@ function abrirDetalleCliente(id) {
     if (ventasCliente.length === 0 && pedidosEntregados.length === 0) {
         html += `<div class="empty" style="padding:20px;"><p>Sin compras registradas todavía</p></div>`;
     } else {
-        const gruposPorTransaccion = {};
-        const sinTransaccion = [];
-        ventasCliente.forEach(v => {
-            if (v.transaccionId) {
-                if (!gruposPorTransaccion[v.transaccionId]) gruposPorTransaccion[v.transaccionId] = [];
-                gruposPorTransaccion[v.transaccionId].push(v);
-            } else {
-                sinTransaccion.push(v);
-            }
-        });
-        
-        const gruposOrdenados = Object.values(gruposPorTransaccion).sort((a, b) => (b[0].timestamp || 0) - (a[0].timestamp || 0));
+        const gruposOrdenados = agruparCompras(ventasCliente).sort((a, b) => (b[0].timestamp || 0) - (a[0].timestamp || 0));
         gruposOrdenados.forEach(grupo => {
             const totalGrupo = grupo.reduce((s, v) => s + v.total, 0);
             const cuotasGrupo = grupo.flatMap(v => v.cuotas || []);
@@ -7286,17 +7275,6 @@ function abrirDetalleCliente(id) {
                         <div class="nombre">🧾 ${itemsTexto}</div>
                         <div class="precio">${formatMoney(totalGrupo)} · 📅 ${grupo[0].fecha} ${grupo[0].hora}${drops.length ? ' · 🎁 ' + drops.join(', ') : ''}</div>
                         ${cuotaTexto}
-                    </div></div>
-                </div>
-            `;
-        });
-        sinTransaccion.slice().reverse().forEach(v => {
-            const dropNombre = obtenerDropDeProducto(v.productoId);
-            html += `
-                <div class="eliminar-item">
-                    <div class="info"><div>
-                        <div class="nombre">${v.productoNombre}${v.cantidad > 1 ? ' x' + v.cantidad : ''}</div>
-                        <div class="precio">${formatMoney(v.total)} · 📅 ${v.fecha} ${v.hora}${dropNombre ? ' · 🎁 ' + dropNombre : ''}</div>
                     </div></div>
                 </div>
             `;
@@ -8187,6 +8165,13 @@ document.addEventListener('webkitfullscreenchange', () => {
 // ===== Novedades: se muestran una sola vez por cada cambio nuevo =====
 // Cada vez que se agregue algo nuevo, se pone arriba una entrada nueva con un id distinto.
 const NOVEDADES = [
+    {
+        id: '2026-12-10-compras-cliente',
+        titulo: 'Novedades del sistema',
+        items: [
+            'En la ficha del cliente, las ventas que están juntas en el drop (como las de santi colocho en Drop 1) ahora aparecen juntas también.',
+        ]
+    },
     {
         id: '2026-12-10-gastado',
         titulo: 'Novedades del sistema',
