@@ -2288,8 +2288,12 @@
             </div>
             <div class="drop-stats-grid">
                 <div class="drop-stat-card">
-                    <div class="drop-stat-label">📈 Ingresos (ventas + pedidos entregados)</div>
+                    <div class="drop-stat-label">📈 Cobrado (ventas + pedidos entregados)</div>
                     <div class="drop-stat-valor" id="drop-stat-ingresos">Bs 0.00</div>
+                </div>
+                <div class="drop-stat-card">
+                    <div class="drop-stat-label">⏳ Por cobrar (saldo de cuotas)</div>
+                    <div class="drop-stat-valor" id="drop-stat-porcobrar">Bs 0.00</div>
                 </div>
                 <div class="drop-stat-card">
                     <div class="drop-stat-label">💳 Préstamos</div>
@@ -3220,6 +3224,19 @@ function navegarADrop(dropId) {
     renderizarDropDetalle();
 }
 
+function cobradoDeVentas(lista) {
+    const grupos = agruparCompras(estado.ventas);
+    let suma = 0;
+    lista.forEach(v => {
+        const g = grupos.find(gr => gr.includes(v)) || [v];
+        const totalG = g.reduce((s, x) => s + (x.total || 0), 0);
+        const pagadoG = g.reduce((s, x) => s + (x.cuotas || []).reduce((a, c) => a + (c.monto || 0), 0), 0);
+        const tieneCuotas = g.some(x => x.cuotas && x.cuotas.length > 0);
+        suma += tieneCuotas && totalG > 0 ? (v.total || 0) * (pagadoG / totalG) : (v.total || 0);
+    });
+    return suma;
+}
+
 function calcularStatsDrop(drop) {
     const idsProductos = drop.productos.map(p => p.ref);
     const ventasDrop = estado.ventas.filter(v => idsProductos.includes(v.productoId));
@@ -3233,7 +3250,8 @@ function calcularStatsDrop(drop) {
     });
     const pedidosEntregadosDrop = (estado.historialPedidos || []).filter(p => p.estado === 'entregado' && idsProductos.includes(p.productoId));
     
-    const ingresosVentas = ventasNormales.reduce((s, v) => s + v.total, 0);
+    const ingresosVentas = cobradoDeVentas(ventasNormales);
+    const porCobrar = ventasNormales.reduce((s, v) => s + (v.total || 0), 0) - ingresosVentas;
     const ingresosPedidos = pedidosEntregadosDrop.reduce((s, p) => s + (p.productoPrecio * (p.cantidad || 1)), 0);
     const ingresos = ingresosVentas + ingresosPedidos;
     const ventasRapidas = ventasRapidasDrop.reduce((s, v) => s + v.total, 0);
@@ -3244,7 +3262,7 @@ function calcularStatsDrop(drop) {
     const ganancia = ingresos - capitalTotal;
     const capitalRecuperado = capitalTotal > 0 && ingresos >= capitalTotal;
     const total = capitalTotal + ganancia;
-    return { ingresos, ventasRapidas, capital, prestamos, capitalTotal, ganancia, capitalRecuperado, total };
+    return { ingresos, porCobrar, ventasRapidas, capital, prestamos, capitalTotal, ganancia, capitalRecuperado, total };
 }
 
 function renderizarDropDetalle() {
@@ -3257,6 +3275,7 @@ function renderizarDropDetalle() {
     
     const stats = calcularStatsDrop(drop);
     document.getElementById('drop-stat-ingresos').textContent = formatMoney(stats.ingresos);
+    document.getElementById('drop-stat-porcobrar').textContent = formatMoney(stats.porCobrar);
     const gananciaEl = document.getElementById('drop-stat-ganancia');
     gananciaEl.textContent = formatMoney(stats.ganancia);
     gananciaEl.style.color = stats.ganancia >= 0 ? '#00ff88' : '#ff6666';
@@ -6825,6 +6844,23 @@ function renderizarVentas() {
             </div>
         `;
     });
+    if (dropId) {
+        const ventasDropNormales = ventasFiltradas.filter(v => {
+            const p = estado.productos.find(pr => pr.id === v.productoId);
+            return !(p && (p.esVentaRapida || p.esPrueba));
+        });
+        const totalVentasDrop = ventasDropNormales.reduce((s, v) => s + (v.total || 0), 0);
+        const cobradoDrop = cobradoDeVentas(ventasDropNormales);
+        const porCobrarDrop = totalVentasDrop - cobradoDrop;
+        const drop = estado.drops.find(d => d.id === dropId);
+        html = `
+            <div class="venta-card" style="grid-column:1/-1;cursor:default;">
+                <div class="nombre">📊 ${drop ? drop.nombre : 'Drop'}</div>
+                <div style="font-size:13px;margin-top:6px;">💰 Cobrado: <b style="color:#00ff88;">${formatMoney(cobradoDrop)}</b></div>
+                <div style="font-size:13px;margin-top:4px;">⏳ Por cobrar: <b style="color:#ff8800;">${formatMoney(porCobrarDrop)}</b></div>
+                <div style="font-size:12px;color:#888;margin-top:4px;">Total vendido: ${formatMoney(totalVentasDrop)}</div>
+            </div>` + html;
+    }
     container.innerHTML = html;
 }
 
@@ -8143,6 +8179,14 @@ document.addEventListener('webkitfullscreenchange', () => {
 // ===== Novedades: se muestran una sola vez por cada cambio nuevo =====
 // Cada vez que se agregue algo nuevo, se pone arriba una entrada nueva con un id distinto.
 const NOVEDADES = [
+    {
+        id: '2026-12-09-cobrado',
+        titulo: 'Novedades del sistema',
+        items: [
+            'Drop: "Ingresos" ahora es lo que realmente se cobró. Lo que falta por pagar en cuotas sale aparte, en "Por cobrar".',
+            'Ventas: al elegir un drop aparece arriba un contador con lo cobrado, lo que falta por cobrar y el total vendido.',
+        ]
+    },
     {
         id: '2026-12-09-cuotas',
         titulo: 'Novedades del sistema',
