@@ -6840,7 +6840,7 @@ function renderizarVentas() {
                 <div class="cliente">👤 ${principal.cliente}</div>
                 <div class="fecha">📅 ${principal.fecha} ${principal.hora}</div>
                 <span class="badge-venta">${principal.pago}</span>
-                ${items.length > 1 ? `<div style="font-size:11px;color:#888;margin-top:4px;">🧾 ${items.length} productos en esta compra</div>` : ''}
+                ${items.length > 1 ? `<div style="font-size:11px;color:#888;margin-top:4px;">🧾 ${items.reduce((s, v) => s + (v.cantidad || 1), 0)} productos en esta compra</div>` : ''}
             </div>
         `;
     });
@@ -6887,7 +6887,7 @@ function abrirDetalleVenta(index) {
     const filasCompra = compra.map(h => `<div class="item-prod"><span>${h.productoNombre}${h.cantidad > 1 ? ' x' + h.cantidad : ''}<br><small style="color:#888;">${formatMoney(h.productoPrecio)}${h.cantidad > 1 ? ' × ' + h.cantidad : ''}${h.descuento > 0 ? ' − desc. ' + formatMoney(h.descuento) : ''}</small></span><span>${formatMoney(h.total)}</span></div>`).join('');
     otrosProductosHtml = `
         <div class="productos-venta" style="margin-top:10px;">
-            <div style="font-weight:bold;margin-bottom:8px;color:#ff8800;">🧾 Productos de esta compra (${compra.length})</div>
+            <div style="font-weight:bold;margin-bottom:8px;color:#ff8800;">🧾 Productos de esta compra (${compra.reduce((s, v) => s + (v.cantidad || 1), 0)})</div>
             ${filasCompra}
             ${descuentoCompra > 0 ? `<div class="item-prod"><span>Descuento total</span><span>${formatMoney(descuentoCompra)}</span></div>` : ''}
             <div class="item-prod" style="border-top:1px solid #333;padding-top:6px;margin-top:6px;"><span><b>Total de la compra</b></span><span><b>${formatMoney(totalCompra)}</b></span></div>
@@ -8179,6 +8179,13 @@ document.addEventListener('webkitfullscreenchange', () => {
 // ===== Novedades: se muestran una sola vez por cada cambio nuevo =====
 // Cada vez que se agregue algo nuevo, se pone arriba una entrada nueva con un id distinto.
 const NOVEDADES = [
+    {
+        id: '2026-12-10-unidades',
+        titulo: 'Novedades del sistema',
+        items: [
+            'En el detalle de una compra, los productos se cuentan por unidades: una compra con 2 medias del mismo tipo suma 2.',
+        ]
+    },
     {
         id: '2026-12-09-cobrado',
         titulo: 'Novedades del sistema',
