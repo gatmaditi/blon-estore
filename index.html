@@ -7249,7 +7249,7 @@ function abrirDetalleCliente(id) {
         <div class="info-venta" style="margin-bottom:15px;">
             <div class="item"><span class="label">📞 Teléfono</span><span class="valor">${cliente.telefono || 'No registrado'}</span></div>
             <div class="item"><span class="label">🛒 Total compras</span><span class="valor">${cliente.compras || 0}</span></div>
-            <div class="item"><span class="label">💰 Total gastado (cobrado)</span><span class="valor">${formatMoney(Math.max(0, (cliente.total_gastado || 0) - ventasCliente.reduce((s, v) => s + (v.total || 0), 0) + cobradoDeVentas(ventasCliente)))}</span></div>
+            <div class="item"><span class="label">💰 Total gastado (cobrado)</span><span class="valor">${formatMoney(cobradoDeVentas(ventasCliente))}</span></div>
             ${(() => { const pend = ventasCliente.reduce((s, v) => s + (v.total || 0), 0) - cobradoDeVentas(ventasCliente); return pend > 0.01 ? `<div class="item"><span class="label">⏳ Por pagar (cuotas)</span><span class="valor" style="color:#ff8800;">${formatMoney(pend)}</span></div>` : ''; })()}
         </div>
     `;
