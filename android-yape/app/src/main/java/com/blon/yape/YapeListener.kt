@@ -17,7 +17,7 @@ class YapeListener : NotificationListenerService() {
     private val regex = Regex("([\\p{L} .]+?)\\s+te envi[oó]\\s+Bs\\.?\\s*([0-9]+(?:[.,][0-9]{1,2})?)", RegexOption.IGNORE_CASE)
     // Otro formato de Yape: "Acabas de recibir Bs. 15.00 en tu Yape" (no trae el nombre)
     private val regexRecibir = Regex("recibir\\s+Bs\\.?\\s*([0-9]+(?:[.,][0-9]{1,2})?)", RegexOption.IGNORE_CASE)
-    private val prefijos = Regex("^(yape\\s+)?(qr\\s+de\\s+)?", RegexOption.IGNORE_CASE)
+    private val prefijos = Regex("^((recibiste un yapeo|yapeo)\\s*)?(yape\\s+)?(qr\\s+de\\s+)?", RegexOption.IGNORE_CASE)
 
     // Evita procesar dos veces la misma notificación mientras la app está abierta
     private val clavesVistas = LinkedHashSet<String>()
