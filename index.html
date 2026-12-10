@@ -7271,6 +7271,12 @@ function abrirDetalleCliente(id) {
         const gruposOrdenados = Object.values(gruposPorTransaccion).sort((a, b) => (b[0].timestamp || 0) - (a[0].timestamp || 0));
         gruposOrdenados.forEach(grupo => {
             const totalGrupo = grupo.reduce((s, v) => s + v.total, 0);
+            const cuotasGrupo = grupo.flatMap(v => v.cuotas || []);
+            const pagadoGrupo = cuotasGrupo.reduce((s, c) => s + (c.monto || 0), 0);
+            const saldoGrupo = Math.max(0, totalGrupo - pagadoGrupo);
+            const cuotaTexto = cuotasGrupo.length > 0
+                ? `<div class="precio" style="color:${saldoGrupo > 0 ? '#ff8800' : '#4caf50'};">💳 A cuotas: pagado ${formatMoney(pagadoGrupo)} de ${formatMoney(totalGrupo)} · ${saldoGrupo > 0 ? 'saldo ' + formatMoney(saldoGrupo) : 'pagado completo'}</div>`
+                : '';
             const drops = [...new Set(grupo.map(v => obtenerDropDeProducto(v.productoId)).filter(Boolean))];
             const itemsTexto = grupo.map(v => `${v.productoNombre}${v.talla && v.talla !== 'No especificada' ? ' (' + v.talla + ')' : ''}${v.cantidad > 1 ? ' x' + v.cantidad : ''}`).join(', ');
             html += `
@@ -7278,6 +7284,7 @@ function abrirDetalleCliente(id) {
                     <div class="info"><div>
                         <div class="nombre">🧾 ${itemsTexto}</div>
                         <div class="precio">${formatMoney(totalGrupo)} · 📅 ${grupo[0].fecha} ${grupo[0].hora}${drops.length ? ' · 🎁 ' + drops.join(', ') : ''}</div>
+                        ${cuotaTexto}
                     </div></div>
                 </div>
             `;
@@ -8179,6 +8186,13 @@ document.addEventListener('webkitfullscreenchange', () => {
 // ===== Novedades: se muestran una sola vez por cada cambio nuevo =====
 // Cada vez que se agregue algo nuevo, se pone arriba una entrada nueva con un id distinto.
 const NOVEDADES = [
+    {
+        id: '2026-12-10-cuotas-cliente',
+        titulo: 'Novedades del sistema',
+        items: [
+            'En la ficha del cliente, cada compra a cuotas muestra cuánto ha pagado y cuánto le falta.',
+        ]
+    },
     {
         id: '2026-12-10-unidades',
         titulo: 'Novedades del sistema',
