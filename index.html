@@ -6926,7 +6926,9 @@ function abrirDetalleVenta(index) {
         ${otrosProductosHtml}
         ${cuotasCompra.length === 0 && totalCompra > 0 ? `<button class="btn btn-secondary" style="width:100%;margin-top:10px;" onclick="agregarCuotaVenta(${estado.ventas.indexOf(venta)})">💳 Pagar en cuotas</button>` : ''}
         ${cuotasHtml}
-        <div style="margin-top:10px;"><div style="font-weight:bold;margin-bottom:8px;color:#ff8800;">📸 Fotos de entrega</div>${fotosHtml}</div>
+        <div style="margin-top:10px;"><div style="font-weight:bold;margin-bottom:8px;color:#ff8800;">📸 Fotos de entrega</div>${fotosHtml}
+            <input type="file" accept="image/*" id="input-foto-entrega-venta" style="display:none;" onchange="agregarFotoEntregaVenta(${index}, this)">
+            <button class="btn btn-secondary" style="width:100%;margin-top:8px;" onclick="document.getElementById('input-foto-entrega-venta').click()">📷 Agregar foto de entrega</button></div>
         <div style="margin-top:10px;background:#0d0d0f;border-radius:8px;padding:10px;">
             <div style="font-size:12px;color:#888;">📌 Estado: <span class="badge-venta">${venta.estado || 'completada'}</span></div>
         </div>
@@ -6950,6 +6952,19 @@ function agregarCuotaVenta(index) {
     compra[0].cuotas = [...(compra[0].cuotas || []), { monto: Math.round(monto * 100) / 100, fecha: ahora.fecha + ' ' + ahora.hora }];
     guardarEstado();
     abrirDetalleVenta(index);
+}
+function agregarFotoEntregaVenta(index, input) {
+    const venta = estado.ventas[index];
+    const file = input.files && input.files[0];
+    if (!venta || !file) return;
+    const reader = new FileReader();
+    reader.onload = ev => {
+        venta.fotosEntrega = [...(venta.fotosEntrega || []), ev.target.result];
+        guardarEstado();
+        abrirDetalleVenta(index);
+        notify('📷 Foto de entrega agregada', 'success');
+    };
+    reader.readAsDataURL(file);
 }
 let adjuntarVentaIndex = null;
 
@@ -8165,6 +8180,13 @@ document.addEventListener('webkitfullscreenchange', () => {
 // ===== Novedades: se muestran una sola vez por cada cambio nuevo =====
 // Cada vez que se agregue algo nuevo, se pone arriba una entrada nueva con un id distinto.
 const NOVEDADES = [
+    {
+        id: '2026-12-11-foto-entrega',
+        titulo: 'Novedades del sistema',
+        items: [
+            'En el detalle de una venta ya puedes agregar la foto de entrega en cualquier momento, aunque la venta ya esté pagada.',
+        ]
+    },
     {
         id: '2026-12-10-compras-cliente',
         titulo: 'Novedades del sistema',
