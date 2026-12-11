@@ -2127,7 +2127,7 @@
             <div class="gc-card">
                 <div class="gc-head">
                     <div class="gc-title"><span class="gc-ico" style="background:rgba(16,185,129,.12);">🎯</span>Productos Más Vendidos</div>
-                    <span class="gc-badge">Top 5 · unidades</span>
+                    <span class="gc-badge">Unidades</span>
                 </div>
                 <div class="gc-body" id="body-productos"><canvas id="chart-productos"></canvas></div>
                 <div class="gc-detalle" id="det-chart-productos">👆 Tocá una barra para ver las ventas de ese producto.</div>
@@ -6957,14 +6957,12 @@ function agregarFotoEntregaVenta(index, input) {
     const venta = estado.ventas[index];
     const file = input.files && input.files[0];
     if (!venta || !file) return;
-    const reader = new FileReader();
-    reader.onload = ev => {
-        venta.fotosEntrega = [...(venta.fotosEntrega || []), ev.target.result];
+    redimensionarImagen(file, 1000, 0.75).then(dataUrl => {
+        venta.fotosEntrega = [...(venta.fotosEntrega || []), dataUrl];
         guardarEstado();
         abrirDetalleVenta(index);
         notify('📷 Foto de entrega agregada', 'success');
-    };
-    reader.readAsDataURL(file);
+    }).catch(() => notify('❌ No se pudo cargar la foto', 'error'));
 }
 let adjuntarVentaIndex = null;
 
@@ -7408,7 +7406,7 @@ function actualizarDashboard() {
         const p = estado.productos.find(pr => pr.id === v.productoId);
         return !(p && (p.esVentaRapida || p.esPrueba));
     });
-    const totalVentas = ventasNormales.reduce((s, v) => s + v.total, 0);
+    const totalVentas = cobradoDeVentas(ventasNormales);
     const ventasHoy = ventasNormales.filter(v => v.fecha === new Date().toLocaleDateString());
     const promedio = ventasNormales.length > 0 ? totalVentas / ventasNormales.length : 0;
     const productosActivos = contarProductosActivos();
@@ -7759,12 +7757,13 @@ function actualizarChartProductos() {
         prod[n].unid += (x.v.cantidad || 1);
         prod[n].ingreso += (x.v.total || 0);
     });
-    const topProd = Object.entries(prod).sort((a, b) => b[1].unid - a[1].unid).slice(0, 5);
+    const topProd = Object.entries(prod).sort((a, b) => b[1].unid - a[1].unid);
     detallesGraficos['chart-productos'] = topProd.map(p => ventas.filter(x => x.v.productoNombre === p[0]));
     const paleta = ['#10b981', '#3b82f6', '#f59e0b', '#8b5cf6', '#ec4899'];
+    const colores = topProd.map((_, i) => paleta[i % paleta.length]);
     const cuerpoProd = document.getElementById('body-productos');
     if (cuerpoProd) cuerpoProd.style.height = Math.max(1, topProd.length) * 56 + 30 + 'px';
-    crearGrafico('chart-productos', 'bar', topProd.map(p => p[0]), topProd.map(p => p[1].unid), paleta.slice(0, topProd.length), 'Unidades vendidas', {
+    crearGrafico('chart-productos', 'bar', topProd.map(p => p[0]), topProd.map(p => p[1].unid), colores, 'Unidades vendidas', {
         horizontal: true,
         esUnidades: true,
         detalles: topProd.map(p => `${p[1].unid} unidad(es) · ${formatMoney(p[1].ingreso)}`)
@@ -7808,7 +7807,7 @@ function actualizarChartMeses() {
         const d = new Date(x.t);
         return d.getFullYear() === ref.getFullYear() && d.getMonth() === ref.getMonth();
     }));
-    const valores = grupos.map(g => g.reduce((s, x) => s + (x.v.total || 0), 0));
+    const valores = grupos.map(g => g.reduce((s, x) => s + cobradoDeVentas([x.v]), 0));
     const primeraVenta = ventas.length ? new Date(Math.min(...ventas.map(x => x.t))) : null;
     const etiquetas = meses.map((ref, i) => {
         if (i === 0 && sel === 'todo' && primeraVenta) {
@@ -8180,6 +8179,15 @@ document.addEventListener('webkitfullscreenchange', () => {
 // ===== Novedades: se muestran una sola vez por cada cambio nuevo =====
 // Cada vez que se agregue algo nuevo, se pone arriba una entrada nueva con un id distinto.
 const NOVEDADES = [
+    {
+        id: '2026-12-11-arreglos',
+        titulo: 'Novedades del sistema',
+        items: [
+            'Ventas por mes y Total de ventas ahora cuentan solo lo cobrado. Lo que falta en cuotas no suma.',
+            'Productos más vendidos muestra todos los productos, no solo los 5 primeros.',
+            'La foto de entrega se guarda más liviana, para que no se pierda al recargar.',
+        ]
+    },
     {
         id: '2026-12-11-foto-entrega',
         titulo: 'Novedades del sistema',
