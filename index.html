@@ -6864,21 +6864,23 @@ function renderizarVentas() {
             </div>
         `;
     });
-    if (dropId) {
-        const ventasDropNormales = ventasFiltradas.filter(v => {
+    {
+        const ventasResumen = ventasFiltradas.filter(v => {
             const p = estado.productos.find(pr => pr.id === v.productoId);
             return !(p && (p.esVentaRapida || p.esPrueba));
         });
-        const totalVentasDrop = ventasDropNormales.reduce((s, v) => s + (v.total || 0), 0);
-        const cobradoDrop = cobradoDeVentas(ventasDropNormales);
-        const porCobrarDrop = totalVentasDrop - cobradoDrop;
-        const drop = estado.drops.find(d => d.id === dropId);
+        const totalVentasResumen = ventasResumen.reduce((s, v) => s + (v.total || 0), 0);
+        const cobradoResumen = cobradoDeVentas(ventasResumen);
+        const porCobrarResumen = totalVentasResumen - cobradoResumen;
+        const drop = dropId ? estado.drops.find(d => d.id === dropId) : null;
+        const enCuentaTxt = formatMoney((estado.config && estado.config.enCuenta) || 0);
         html = `
             <div class="venta-card" style="grid-column:1/-1;cursor:default;">
-                <div class="nombre">📊 ${drop ? drop.nombre : 'Drop'}</div>
-                <div style="font-size:13px;margin-top:6px;">💰 Cobrado: <b style="color:#00ff88;">${formatMoney(cobradoDrop)}</b></div>
-                <div style="font-size:13px;margin-top:4px;">⏳ Por cobrar: <b style="color:#ff8800;">${formatMoney(porCobrarDrop)}</b></div>
-                <div style="font-size:12px;color:#888;margin-top:4px;">Total vendido: ${formatMoney(totalVentasDrop)}</div>
+                <div class="nombre">📊 ${drop ? drop.nombre : 'Todas las ventas'}</div>
+                <div style="font-size:13px;margin-top:6px;">💰 Cobrado: <b style="color:#00ff88;">${formatMoney(cobradoResumen)}</b></div>
+                <div style="font-size:13px;margin-top:4px;">⏳ Por cobrar: <b style="color:#ff8800;">${formatMoney(porCobrarResumen)}</b></div>
+                <div style="font-size:13px;margin-top:4px;">💼 En cuenta: <b style="color:#60a5fa;">${enCuentaTxt}</b></div>
+                <div style="font-size:12px;color:#888;margin-top:4px;">Total vendido: ${formatMoney(totalVentasResumen)}</div>
             </div>` + html;
     }
     container.innerHTML = html;
