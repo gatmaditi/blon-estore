@@ -2098,10 +2098,17 @@
             <button id="capital-boton" class="btn btn-azul" onclick="toggleMonedaCapital()">🔁 Ver en Bs</button>
         </div>
         <div class="dash-grid">
-            <div class="stat-card"><div class="icon">💰</div><div class="number" id="stat-total-ventas">Bs 0.00</div><div class="label">Total Ventas</div></div>
+            <div class="stat-card"><div class="icon">💰</div><div class="number" id="stat-total-ventas">Bs 0.00</div><div class="label">Cobrado</div></div>
+            <div class="stat-card"><div class="icon">⏳</div><div class="number" id="stat-por-cobrar">Bs 0.00</div><div class="label">Por cobrar</div></div>
+            <div class="stat-card"><div class="icon">💼</div><div class="number" id="stat-en-cuenta">Bs 0.00</div><div class="label">En cuenta</div></div>
             <div class="stat-card"><div class="icon">📦</div><div class="number" id="stat-total-productos">0</div><div class="label">Productos</div></div>
             <div class="stat-card"><div class="icon">🛒</div><div class="number" id="stat-total-ventas-hoy">0</div><div class="label">Ventas Hoy</div></div>
             <div class="stat-card"><div class="icon">📊</div><div class="number" id="stat-promedio-venta">Bs 0.00</div><div class="label">Promedio por Venta</div></div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;margin:10px 0 4px;flex-wrap:wrap;">
+            <span style="font-size:13px;color:#94a3b8;">💼 Actualizar En cuenta:</span>
+            <input type="number" id="en-cuenta-input" placeholder="Monto Bs" step="0.01" style="width:130px;padding:8px;">
+            <button class="btn btn-verde" onclick="guardarEnCuenta()">💾 Guardar</button>
         </div>
         <style>
             .gc-grid { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:18px; margin-top:4px; }
@@ -7424,6 +7431,9 @@ function actualizarDashboard() {
     const promedio = ventasNormales.length > 0 ? totalVentas / ventasNormales.length : 0;
     const productosActivos = contarProductosActivos();
     document.getElementById('stat-total-ventas').textContent = formatMoney(totalVentas);
+    const totalVendidoNormal = ventasNormales.reduce((s, v) => s + (v.total || 0), 0);
+    document.getElementById('stat-por-cobrar').textContent = formatMoney(totalVendidoNormal - totalVentas);
+    document.getElementById('stat-en-cuenta').textContent = formatMoney((estado.config && estado.config.enCuenta) || 0);
     document.getElementById('stat-total-productos').textContent = productosActivos;
     document.getElementById('stat-total-ventas-hoy').textContent = ventasHoy.length;
     document.getElementById('stat-promedio-venta').textContent = formatMoney(promedio);
@@ -7510,6 +7520,17 @@ function renderCapitalDashboard() {
     document.getElementById('capital-valor').textContent = enBs ? formatMoney(bs) : '$ ' + usd.toFixed(2);
     document.getElementById('capital-secundario').textContent = enBs ? '≈ $ ' + usd.toFixed(2) : '≈ ' + formatMoney(bs);
     document.getElementById('capital-boton').textContent = enBs ? '🔁 Ver en $' : '🔁 Ver en Bs';
+}
+
+function guardarEnCuenta() {
+    const input = document.getElementById('en-cuenta-input');
+    const monto = parseFloat(String(input.value).replace(',', '.'));
+    if (isNaN(monto)) { notify('❌ Escribe un monto', 'error'); return; }
+    estado.config.enCuenta = monto;
+    guardarEstado();
+    actualizarDashboard();
+    input.value = '';
+    notify('✅ En cuenta actualizado', 'success');
 }
 
 function toggleMonedaCapital() {
@@ -8192,6 +8213,13 @@ document.addEventListener('webkitfullscreenchange', () => {
 // ===== Novedades: se muestran una sola vez por cada cambio nuevo =====
 // Cada vez que se agregue algo nuevo, se pone arriba una entrada nueva con un id distinto.
 const NOVEDADES = [
+    {
+        id: '2026-12-13-encuenta',
+        titulo: 'Novedades del sistema',
+        items: [
+            'Dashboard: ahora sale Cobrado, Por cobrar y En cuenta. En cuenta es el dinero que tienes ahora; lo actualizas tú escribiendo el monto y tocando Guardar.',
+        ]
+    },
     {
         id: '2026-12-13-prestamos',
         titulo: 'Novedades del sistema',
