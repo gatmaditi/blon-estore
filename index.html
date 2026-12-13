@@ -7784,17 +7784,23 @@ function actualizarChartSemanas() {
 }
 
 // Gráfico 2: productos más vendidos
+// Mismo producto con distinto nombre entre drops (ej. "SKI MASK" del drop 1 = "SKI MASK NEGRO" del drop 2)
+function nombreAgrupadoProducto(nombre) {
+    const u = (nombre || '').trim().toUpperCase();
+    return (u === 'SKI MASK NEGRO' || u === 'SKI MASK') ? 'SKI MASK' : nombre;
+}
+
 function actualizarChartProductos() {
     const ventas = ventasConTiempo();
     const prod = {};
     ventas.forEach(x => {
-        const n = x.v.productoNombre;
+        const n = nombreAgrupadoProducto(x.v.productoNombre);
         if (!prod[n]) prod[n] = { unid: 0, ingreso: 0 };
         prod[n].unid += (x.v.cantidad || 1);
         prod[n].ingreso += (x.v.total || 0);
     });
     const topProd = Object.entries(prod).sort((a, b) => b[1].unid - a[1].unid);
-    detallesGraficos['chart-productos'] = topProd.map(p => ventas.filter(x => x.v.productoNombre === p[0]));
+    detallesGraficos['chart-productos'] = topProd.map(p => ventas.filter(x => nombreAgrupadoProducto(x.v.productoNombre) === p[0]));
     const paleta = ['#10b981', '#3b82f6', '#f59e0b', '#8b5cf6', '#ec4899'];
     const colores = topProd.map((_, i) => paleta[i % paleta.length]);
     const cuerpoProd = document.getElementById('body-productos');
@@ -8215,6 +8221,13 @@ document.addEventListener('webkitfullscreenchange', () => {
 // ===== Novedades: se muestran una sola vez por cada cambio nuevo =====
 // Cada vez que se agregue algo nuevo, se pone arriba una entrada nueva con un id distinto.
 const NOVEDADES = [
+    {
+        id: '2026-12-13-skimask',
+        titulo: 'Novedades del sistema',
+        items: [
+            'Productos más vendidos: "SKI MASK" del drop 1 y "SKI MASK NEGRO" del drop 2 ahora cuentan como el mismo producto.',
+        ]
+    },
     {
         id: '2026-12-13-encuenta',
         titulo: 'Novedades del sistema',
