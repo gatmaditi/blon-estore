@@ -3257,12 +3257,13 @@ function calcularStatsDrop(drop) {
     const ventasRapidas = ventasRapidasDrop.reduce((s, v) => s + v.total, 0);
     
     const capital = parseFloat(drop.capital) || 0;
-    const prestamos = (drop.prestamos || []).reduce((s, p) => s + (parseFloat(p.cantidad) || 0), 0);
+    const prestamos = (drop.prestamos || []).filter(p => !p.pagado).reduce((s, p) => s + (parseFloat(p.cantidad) || 0), 0);
+    const prestamosPagados = (drop.prestamos || []).filter(p => p.pagado).reduce((s, p) => s + (parseFloat(p.cantidad) || 0), 0);
     const capitalTotal = capital + prestamos;
     const ganancia = ingresos - capitalTotal;
     const capitalRecuperado = capitalTotal > 0 && ingresos >= capitalTotal;
     const total = capitalTotal + ganancia;
-    return { ingresos, porCobrar, ventasRapidas, capital, prestamos, capitalTotal, ganancia, capitalRecuperado, total };
+    return { ingresos, porCobrar, ventasRapidas, capital, prestamos, prestamosPagados, capitalTotal, ganancia, capitalRecuperado, total };
 }
 
 function renderizarDropDetalle() {
@@ -3295,9 +3296,10 @@ function renderizarDropDetalle() {
             htmlPrestamos += `
                 <div class="eliminar-item">
                     <div class="info"><div>
-                        <div class="nombre">${p.nombre}</div>
-                        <div class="precio">${formatMoney(p.cantidad)}${p.asunto ? ' · ' + p.asunto : ''}</div>
+                        <div class="nombre" style="${p.pagado ? 'text-decoration:line-through;color:#888;' : ''}">${p.nombre}</div>
+                        <div class="precio">${formatMoney(p.cantidad)}${p.asunto ? ' · ' + p.asunto : ''}${p.pagado ? ' · ✅ devuelto ' + (p.fechaPago || '') : ''}</div>
                     </div></div>
+                    <button class="btn btn-secondary" style="padding:6px 10px;font-size:12px;" onclick="togglePrestamoPagado('${p.id}')">${p.pagado ? '↩️ Pendiente' : '✅ Devuelto'}</button>
                     <button class="btn-eliminar" onclick="quitarPrestamo('${p.id}')" title="Quitar préstamo">✕</button>
                 </div>
             `;
@@ -3380,6 +3382,17 @@ function guardarPrestamo() {
     renderizarDropDetalle();
     cerrarModalAgregarPrestamo();
     notify('✅ Préstamo agregado', 'success');
+}
+function togglePrestamoPagado(id) {
+    const drop = estado.drops.find(d => d.id === dropActualId);
+    if (!drop) return;
+    const p = (drop.prestamos || []).find(x => x.id === id);
+    if (!p) return;
+    p.pagado = !p.pagado;
+    p.fechaPago = p.pagado ? new Date().toLocaleDateString() : null;
+    guardarEstado();
+    renderizarDropDetalle();
+    notify(p.pagado ? '✅ Préstamo marcado como devuelto' : '↩️ Préstamo pendiente otra vez', 'success');
 }
 function quitarPrestamo(id) {
     const drop = estado.drops.find(d => d.id === dropActualId);
@@ -8179,6 +8192,13 @@ document.addEventListener('webkitfullscreenchange', () => {
 // ===== Novedades: se muestran una sola vez por cada cambio nuevo =====
 // Cada vez que se agregue algo nuevo, se pone arriba una entrada nueva con un id distinto.
 const NOVEDADES = [
+    {
+        id: '2026-12-13-prestamos',
+        titulo: 'Novedades del sistema',
+        items: [
+            'Préstamos: cada préstamo tiene el botón ✅ Devuelto. Cuando lo devuelves, sale tachado y ya no cuenta como capital del drop.',
+        ]
+    },
     {
         id: '2026-12-11-arreglos',
         titulo: 'Novedades del sistema',
