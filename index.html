@@ -1984,6 +1984,16 @@
                 <input type="number" id="venta-descuento" value="0" min="0" step="1" onwheel="this.blur()">
             </div>
         </div>
+        <div class="form-grid" style="grid-template-columns: 1fr 1fr;">
+            <div class="campo">
+                <label>🚚 Envío a (departamento/ciudad, opcional)</label>
+                <input type="text" id="venta-envio-destino" placeholder="Ej: Santa Cruz" autocomplete="off">
+            </div>
+            <div class="campo">
+                <label>🚚 Costo de envío (Bs)</label>
+                <input type="number" id="venta-envio-costo" value="0" min="0" step="1" onwheel="this.blur()">
+            </div>
+        </div>
         <div class="campo">
             <label>📸 Fotos de entrega (opcional)</label>
             <div class="subir-imagenes-area" onclick="document.getElementById('venta-fotos').click()" style="padding:15px;">
@@ -6413,6 +6423,8 @@ function abrirModalVenta(index) {
     document.getElementById('venta-telefono').value = '';
     document.getElementById('venta-pago').value = 'Efectivo';
     document.getElementById('venta-descuento').value = '0';
+    document.getElementById('venta-envio-destino').value = '';
+    document.getElementById('venta-envio-costo').value = '0';
     document.getElementById('venta-cantidad').value = '1';
     renderizarItemsVentaLista();
     
@@ -6433,6 +6445,7 @@ function abrirModalVenta(index) {
     actualizarResumenVenta();
     document.getElementById('modalVenta').classList.add('active');
     document.getElementById('venta-descuento').oninput = actualizarResumenVenta;
+    document.getElementById('venta-envio-costo').oninput = actualizarResumenVenta;
     document.getElementById('venta-cantidad').oninput = actualizarResumenVenta;
     document.getElementById('venta-pago').onchange = actualizarResumenVenta;
     const btn = document.getElementById('btn-finalizar-venta');
@@ -6475,7 +6488,8 @@ function actualizarResumenVenta() {
     const subtotalAdicionales = ventaItemsAdicionales.reduce((s, i) => s + i.precio * i.cantidad, 0);
     const subtotalGeneral = subtotalPrincipal + subtotalAdicionales;
     const descuento = parseFloat(document.getElementById('venta-descuento').value) || 0;
-    const total = Math.max(0, subtotalGeneral - descuento);
+    const envio = parseFloat(document.getElementById('venta-envio-costo').value) || 0;
+    const total = Math.max(0, subtotalGeneral - descuento) + envio;
     document.getElementById('venta-precio-mostrar').textContent = formatMoney(subtotalGeneral);
     document.getElementById('venta-descuento-mostrar').textContent = formatMoney(descuento);
     document.getElementById('venta-total-mostrar').textContent = formatMoney(total);
@@ -6651,6 +6665,8 @@ function finalizarVentaDesdeModal() {
     const cliente = clienteEscrito || `Cliente ${estado.contadorCliente + 1}`;
     const pago = document.getElementById('venta-pago').value;
     const descuentoTotal = parseFloat(document.getElementById('venta-descuento').value) || 0;
+    const envioCosto = parseFloat(document.getElementById('venta-envio-costo').value) || 0;
+    const envioDestino = (document.getElementById('venta-envio-destino').value || '').trim();
     const ahora = getFechaHora();
     const transaccionId = generarId();
     
@@ -6672,12 +6688,12 @@ function finalizarVentaDesdeModal() {
     }
     
     const subtotalGeneral = itemsAVender.reduce((s, i) => s + i.precio * i.cantidad, 0);
-    const totalGeneral = Math.max(0, subtotalGeneral - descuentoTotal);
+    const totalGeneral = Math.max(0, subtotalGeneral - descuentoTotal) + envioCosto;
     
     itemsAVender.forEach(item => {
         const subtotalItem = item.precio * item.cantidad;
         const descuentoItem = subtotalGeneral > 0 ? descuentoTotal * (subtotalItem / subtotalGeneral) : 0;
-        const totalItem = Math.max(0, subtotalItem - descuentoItem);
+        const totalItem = Math.max(0, subtotalItem - descuentoItem) + (item.esPrincipal ? envioCosto : 0);
         
         const venta = {
             id: generarId(),
@@ -6698,6 +6714,8 @@ function finalizarVentaDesdeModal() {
             fechaFull: ahora.full,
             timestamp: ahora.timestamp,
             fotosEntrega: item.esPrincipal ? fotosEntregaSeleccionadas.slice() : [],
+            envioDestino: item.esPrincipal && envioCosto > 0 ? envioDestino : (item.esPrincipal ? envioDestino : null),
+            envioCosto: item.esPrincipal ? envioCosto : 0,
             estado: 'completada'
         };
         
@@ -6938,6 +6956,7 @@ function abrirDetalleVenta(index) {
             <div class="item"><span class="label">📏 Talla</span><span class="valor">${venta.talla || 'No especificada'}</span></div>
             <div class="item"><span class="label">💳 Pago</span><span class="valor">${venta.pago}</span></div>
             <div class="item"><span class="label">💰 Descuento</span><span class="valor">${formatMoney(venta.descuento || 0)}</span></div>
+            ${(venta.envioCosto || venta.envioDestino) ? `<div class="item"><span class="label">🚚 Envío${venta.envioDestino ? ' a ' + venta.envioDestino : ''}</span><span class="valor">${formatMoney(venta.envioCosto || 0)}</span></div>` : ''}
             <div class="item"><span class="label">💵 Total</span><span class="valor" style="color:#ff8800;font-size:18px;">${formatMoney(venta.total)}</span></div>
         </div>
         <div class="productos-venta">
@@ -8221,6 +8240,13 @@ document.addEventListener('webkitfullscreenchange', () => {
 // ===== Novedades: se muestran una sola vez por cada cambio nuevo =====
 // Cada vez que se agregue algo nuevo, se pone arriba una entrada nueva con un id distinto.
 const NOVEDADES = [
+    {
+        id: '2026-12-26-envio',
+        titulo: 'Novedades del sistema',
+        items: [
+            'Ventas: nuevo bloque 🚚 Envío. Pones a qué departamento o ciudad va y el costo del envío; se suma al total y sale en el detalle de la venta.',
+        ]
+    },
     {
         id: '2026-12-13-skimask',
         titulo: 'Novedades del sistema',
