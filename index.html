@@ -2001,10 +2001,6 @@
                     <option value="Tarija">Tarija</option>
                 </select>
             </div>
-            <div class="campo">
-                <label>🚚 Costo de envío (Bs)</label>
-                <input type="number" id="venta-envio-costo" value="0" min="0" step="1" onwheel="this.blur()">
-            </div>
         </div>
         <div class="campo">
             <label>📸 Fotos de entrega (opcional)</label>
@@ -6436,7 +6432,6 @@ function abrirModalVenta(index) {
     document.getElementById('venta-pago').value = 'Efectivo';
     document.getElementById('venta-descuento').value = '0';
     document.getElementById('venta-envio-destino').value = '';
-    document.getElementById('venta-envio-costo').value = '0';
     document.getElementById('venta-cantidad').value = '1';
     renderizarItemsVentaLista();
     
@@ -6457,7 +6452,6 @@ function abrirModalVenta(index) {
     actualizarResumenVenta();
     document.getElementById('modalVenta').classList.add('active');
     document.getElementById('venta-descuento').oninput = actualizarResumenVenta;
-    document.getElementById('venta-envio-costo').oninput = actualizarResumenVenta;
     document.getElementById('venta-cantidad').oninput = actualizarResumenVenta;
     document.getElementById('venta-pago').onchange = actualizarResumenVenta;
     const btn = document.getElementById('btn-finalizar-venta');
@@ -6500,8 +6494,7 @@ function actualizarResumenVenta() {
     const subtotalAdicionales = ventaItemsAdicionales.reduce((s, i) => s + i.precio * i.cantidad, 0);
     const subtotalGeneral = subtotalPrincipal + subtotalAdicionales;
     const descuento = parseFloat(document.getElementById('venta-descuento').value) || 0;
-    const envio = parseFloat(document.getElementById('venta-envio-costo').value) || 0;
-    const total = Math.max(0, subtotalGeneral - descuento) + envio;
+    const total = Math.max(0, subtotalGeneral - descuento);
     document.getElementById('venta-precio-mostrar').textContent = formatMoney(subtotalGeneral);
     document.getElementById('venta-descuento-mostrar').textContent = formatMoney(descuento);
     document.getElementById('venta-total-mostrar').textContent = formatMoney(total);
@@ -6677,7 +6670,7 @@ function finalizarVentaDesdeModal() {
     const cliente = clienteEscrito || `Cliente ${estado.contadorCliente + 1}`;
     const pago = document.getElementById('venta-pago').value;
     const descuentoTotal = parseFloat(document.getElementById('venta-descuento').value) || 0;
-    const envioCosto = parseFloat(document.getElementById('venta-envio-costo').value) || 0;
+    const envioCosto = 0; // el envío lo paga el cliente al recibir en la flota, no suma a esta venta
     const envioDestino = (document.getElementById('venta-envio-destino').value || '').trim();
     const ahora = getFechaHora();
     const transaccionId = generarId();
@@ -6700,12 +6693,12 @@ function finalizarVentaDesdeModal() {
     }
     
     const subtotalGeneral = itemsAVender.reduce((s, i) => s + i.precio * i.cantidad, 0);
-    const totalGeneral = Math.max(0, subtotalGeneral - descuentoTotal) + envioCosto;
+    const totalGeneral = Math.max(0, subtotalGeneral - descuentoTotal);
     
     itemsAVender.forEach(item => {
         const subtotalItem = item.precio * item.cantidad;
         const descuentoItem = subtotalGeneral > 0 ? descuentoTotal * (subtotalItem / subtotalGeneral) : 0;
-        const totalItem = Math.max(0, subtotalItem - descuentoItem) + (item.esPrincipal ? envioCosto : 0);
+        const totalItem = Math.max(0, subtotalItem - descuentoItem);
         
         const venta = {
             id: generarId(),
@@ -6726,7 +6719,7 @@ function finalizarVentaDesdeModal() {
             fechaFull: ahora.full,
             timestamp: ahora.timestamp,
             fotosEntrega: item.esPrincipal ? fotosEntregaSeleccionadas.slice() : [],
-            envioDestino: item.esPrincipal && envioCosto > 0 ? envioDestino : (item.esPrincipal ? envioDestino : null),
+            envioDestino: item.esPrincipal ? (envioDestino || null) : null,
             envioCosto: item.esPrincipal ? envioCosto : 0,
             estado: 'completada'
         };
@@ -6968,7 +6961,7 @@ function abrirDetalleVenta(index) {
             <div class="item"><span class="label">📏 Talla</span><span class="valor">${venta.talla || 'No especificada'}</span></div>
             <div class="item"><span class="label">💳 Pago</span><span class="valor">${venta.pago}</span></div>
             <div class="item"><span class="label">💰 Descuento</span><span class="valor">${formatMoney(venta.descuento || 0)}</span></div>
-            ${(venta.envioCosto || venta.envioDestino) ? `<div class="item"><span class="label">🚚 Envío${venta.envioDestino ? ' a ' + venta.envioDestino : ''}</span><span class="valor">${formatMoney(venta.envioCosto || 0)}</span></div>` : ''}
+            ${venta.envioDestino ? `<div class="item"><span class="label">🚚 Envío a</span><span class="valor">${venta.envioDestino} · lo paga el cliente en la flota</span></div>` : ''}
             <div class="item"><span class="label">💵 Total</span><span class="valor" style="color:#ff8800;font-size:18px;">${formatMoney(venta.total)}</span></div>
         </div>
         <div class="productos-venta">
