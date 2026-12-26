@@ -1987,7 +1987,7 @@
         <div class="form-grid" style="grid-template-columns: 1fr 1fr;">
             <div class="campo">
                 <label>🚚 Envío a (departamento)</label>
-                <select id="venta-envio-destino">
+                <select id="venta-envio-destino" onchange="autocompletarCostoEnvio()">
                     <option value="">No es envío</option>
                     <option value="Beni">Beni</option>
                     <option value="Chuquisaca">Chuquisaca</option>
@@ -2000,6 +2000,10 @@
                     <option value="Santa Cruz">Santa Cruz</option>
                     <option value="Tarija">Tarija</option>
                 </select>
+            </div>
+            <div class="campo">
+                <label>🚚 Costo de la flota (Bs, referencia)</label>
+                <input type="number" id="venta-envio-costo" value="0" min="0" step="1" onwheel="this.blur()">
             </div>
         </div>
         <div class="campo">
@@ -6432,6 +6436,7 @@ function abrirModalVenta(index) {
     document.getElementById('venta-pago').value = 'Efectivo';
     document.getElementById('venta-descuento').value = '0';
     document.getElementById('venta-envio-destino').value = '';
+    document.getElementById('venta-envio-costo').value = '0';
     document.getElementById('venta-cantidad').value = '1';
     renderizarItemsVentaLista();
     
@@ -6670,7 +6675,7 @@ function finalizarVentaDesdeModal() {
     const cliente = clienteEscrito || `Cliente ${estado.contadorCliente + 1}`;
     const pago = document.getElementById('venta-pago').value;
     const descuentoTotal = parseFloat(document.getElementById('venta-descuento').value) || 0;
-    const envioCosto = 0; // el envío lo paga el cliente al recibir en la flota, no suma a esta venta
+    const envioCosto = parseFloat(document.getElementById('venta-envio-costo').value) || 0; // solo referencia: el envío lo paga el cliente en la flota, no suma al total
     const envioDestino = (document.getElementById('venta-envio-destino').value || '').trim();
     const ahora = getFechaHora();
     const transaccionId = generarId();
@@ -6961,7 +6966,7 @@ function abrirDetalleVenta(index) {
             <div class="item"><span class="label">📏 Talla</span><span class="valor">${venta.talla || 'No especificada'}</span></div>
             <div class="item"><span class="label">💳 Pago</span><span class="valor">${venta.pago}</span></div>
             <div class="item"><span class="label">💰 Descuento</span><span class="valor">${formatMoney(venta.descuento || 0)}</span></div>
-            ${venta.envioDestino ? `<div class="item"><span class="label">🚚 Envío a</span><span class="valor">${venta.envioDestino} · lo paga el cliente en la flota</span></div>` : ''}
+            ${venta.envioDestino ? `<div class="item"><span class="label">🚚 Envío a</span><span class="valor">${venta.envioDestino}${venta.envioCosto ? ' · flota ' + formatMoney(venta.envioCosto) : ''}</span></div>` : ''}
             <div class="item"><span class="label">💵 Total</span><span class="valor" style="color:#ff8800;font-size:18px;">${formatMoney(venta.total)}</span></div>
         </div>
         <div class="productos-venta">
@@ -6999,6 +7004,14 @@ function agregarCuotaVenta(index) {
     guardarEstado();
     abrirDetalleVenta(index);
 }
+// Al elegir un departamento, pone el último costo de flota que usaste para ese destino
+function autocompletarCostoEnvio() {
+    const destino = document.getElementById('venta-envio-destino').value;
+    if (!destino) return;
+    const ultima = [...estado.ventas].reverse().find(v => v.envioDestino === destino && v.envioCosto > 0);
+    if (ultima) document.getElementById('venta-envio-costo').value = ultima.envioCosto;
+}
+
 function agregarFotoEntregaVenta(index, input) {
     const venta = estado.ventas[index];
     const file = input.files && input.files[0];
@@ -8245,6 +8258,13 @@ document.addEventListener('webkitfullscreenchange', () => {
 // ===== Novedades: se muestran una sola vez por cada cambio nuevo =====
 // Cada vez que se agregue algo nuevo, se pone arriba una entrada nueva con un id distinto.
 const NOVEDADES = [
+    {
+        id: '2026-12-26-envio-costo',
+        titulo: 'Novedades del sistema',
+        items: [
+            'Ventas: al elegir el departamento de envío se pone el último costo de flota que usaste para ese destino. El costo es solo referencia y no suma al total.',
+        ]
+    },
     {
         id: '2026-12-26-envio',
         titulo: 'Novedades del sistema',
