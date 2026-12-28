@@ -8195,9 +8195,30 @@ document.addEventListener('keydown', function(e) {
 // =============================================
 // INICIALIZAR - SIN PRODUCTO POR DEFECTO
 // =============================================
+// Fotos de entrega muy pesadas (de celular, sin comprimir) hacen que la nube rechace
+// los guardados. Las vuelve a comprimir una vez y guarda el estado.
+async function comprimirFotosPesadas() {
+    let cambio = false;
+    for (const v of (estado.ventas || [])) {
+        if (!v.fotosEntrega || !v.fotosEntrega.length) continue;
+        for (let i = 0; i < v.fotosEntrega.length; i++) {
+            const foto = v.fotosEntrega[i];
+            if (typeof foto !== 'string' || foto.length < 400000) continue;
+            try {
+                const blob = await (await fetch(foto)).blob();
+                const archivo = new File([blob], 'foto.jpg', { type: 'image/jpeg' });
+                v.fotosEntrega[i] = await redimensionarImagen(archivo, 1000, 0.75);
+                cambio = true;
+            } catch (e) { /* si falla, se deja como está */ }
+        }
+    }
+    if (cambio) guardarEstado();
+}
+
 async function inicializar() {
     const cargoDeNube = await cargarEstadoDesdeNube();
     if (!cargoDeNube) cargarEstado();
+    comprimirFotosPesadas();
     
     actualizarLogosSidebar();
     actualizarNombreSidebar();
@@ -8258,6 +8279,13 @@ document.addEventListener('webkitfullscreenchange', () => {
 // ===== Novedades: se muestran una sola vez por cada cambio nuevo =====
 // Cada vez que se agregue algo nuevo, se pone arriba una entrada nueva con un id distinto.
 const NOVEDADES = [
+    {
+        id: '2026-12-28-sincronia',
+        titulo: 'Novedades del sistema',
+        items: [
+            'Arreglo de guardado: una foto de entrega muy pesada hacía que la nube dejara de guardar las ventas. Ahora las fotos se comprimen solas y el sistema vuelve a guardar.',
+        ]
+    },
     {
         id: '2026-12-26-envio-costo',
         titulo: 'Novedades del sistema',
