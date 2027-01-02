@@ -2960,12 +2960,20 @@ async function guardarEnNube() {
     const tiendaVacia = !(estado.productos || []).length && !(estado.ventas || []).length && !(estado.clientes || []).length;
     if (tiendaVacia) { console.warn('Guardado en la nube omitido: la tienda está vacía'); return; }
     try {
-        // Si otro aparato guardó cambios más nuevos, no los pisamos con datos viejos
-        const { data: cabecera } = await supabaseClient.from('estado_tienda').select('mod:data->modificadoEn').eq('id', ESTADO_ID).single();
-        const modNube = Number(cabecera && cabecera.mod) || 0;
-        if (modNube > (Number(estado.modificadoEn) || 0)) {
-            notify('⚠️ Hay cambios más nuevos en la nube. Recarga la página para verlos.', 'error');
-            return;
+        // Si otro aparato guardó cambios más nuevos: juntamos las ventas de los dos lados
+        // (así una venta nunca se pierde por un guardado viejo) y guardamos la unión
+        const { data: fila } = await supabaseClient.from('estado_tienda').select('data').eq('id', ESTADO_ID).single();
+        const nube = fila && fila.data;
+        if (nube && Number(nube.modificadoEn || 0) > (Number(estado.modificadoEn) || 0)) {
+            const unirPorId = (listaA, listaB) => {
+                const ids = new Set((listaA || []).map(x => x.id));
+                return [...(listaA || []), ...(listaB || []).filter(x => x.id && !ids.has(x.id))];
+            };
+            const antes = (estado.ventas || []).length;
+            estado = { ...nube, ventas: unirPorId(nube.ventas, estado.ventas), clientes: unirPorId(nube.clientes, estado.clientes) };
+            const recuperadas = estado.ventas.length - (nube.ventas || []).length;
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(estado)); } catch (e) {}
+            if (estado.ventas.length !== antes || recuperadas > 0) notify('🔄 Se juntaron ventas de otro aparato', 'success');
         }
         await supabaseClient.from('estado_tienda').upsert({ id: ESTADO_ID, data: estado, updated_at: new Date().toISOString() });
     } catch (e) { console.error('Error guardando en la nube:', e); }
@@ -8280,6 +8288,13 @@ document.addEventListener('webkitfullscreenchange', () => {
 // ===== Novedades: se muestran una sola vez por cada cambio nuevo =====
 // Cada vez que se agregue algo nuevo, se pone arriba una entrada nueva con un id distinto.
 const NOVEDADES = [
+    {
+        id: '2027-01-02-no-perder-ventas',
+        titulo: 'Novedades del sistema',
+        items: [
+            'Ventas: si dos aparatos guardan a la vez, las ventas de los dos se juntan y ya no se pierden.',
+        ]
+    },
     {
         id: '2027-01-02-envio-ventas',
         titulo: 'Novedades del sistema',
